@@ -45,7 +45,13 @@
   }
   #init{ z-index:40; align-items:center; justify-content:center; background:var(--void); transition:opacity .5s ease; }
   #init.hide{ opacity:0; pointer-events:none; }
-  #app{ display:none; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  #app{
+    display:none;
+    position:fixed; inset:0;
+    flex-direction:column;
+    overflow-y:auto; overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;
+  }
   #app.show{ display:flex; }
 
   .coffin-card{
@@ -116,7 +122,7 @@
   .stepled.on{ background:var(--ember); box-shadow:0 0 6px rgba(255,106,43,.9); }
   .stepled.now{ background:var(--bone); box-shadow:0 0 8px #fff; }
 
-  .padwrap{ flex:1; padding:10px 12px; display:flex; flex-direction:column; min-height:140px; }
+  .padwrap{ padding:6px 12px; display:flex; flex-direction:column; height:38vh; min-height:140px; flex-shrink:0; }
   .axislabel{ display:flex; justify-content:space-between; align-items:center; font-size:8px; color:var(--copper); padding:0 2px; letter-spacing:1px;}
   .xyClearBtn{
     background:var(--void-2); border:1px solid var(--copper); color:var(--copper);
