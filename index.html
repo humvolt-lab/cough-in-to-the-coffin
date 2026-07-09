@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Cough in to the Coffin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#0b0a0c;
+    --void-2:#13110f;
+    --bone:#e8e1d3;
+    --bone-dim:#8a8378;
+    --ember:#ff6a2b;
+    --ember-dim:#7a3417;
+    --copper:#b5793a;
+    --teal:#3c6e6a;
+    --blood:#7a1f2b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background:var(--void); color:var(--bone);
+    overflow:hidden; position:fixed; inset:0;
+    touch-action:none; -webkit-user-select:none; user-select:none;
+    font-family:'Space Mono', monospace;
+  }
+  .pixel{font-family:'Press Start 2P', monospace; letter-spacing:1px;}
+  /* ---------- ambient texture ---------- */
+  .scanlines{
+    position:fixed; inset:0; pointer-events:none; z-index:50; opacity:.05; mix-blend-mode:overlay;
+    background:repeating-linear-gradient(to bottom, #fff 0px, #fff 1px, transparent 1px, transparent 3px);
+  }
+  .vignette{
+    position:fixed; inset:0; pointer-events:none; z-index:49;
+    background:radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.65) 100%);
+  }
+  /* ---------- screens ---------- */
+  .screen{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #init{ z-index:40; align-items:center; justify-content:center; background:var(--void); transition:opacity .5s ease; }
+  #init.hide{ opacity:0; pointer-events:none; }
+  #app{ display:none; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  #app.show{ display:flex; }
+
+  .coffin-card{
+    width:min(86vw,380px);
+    border:3px solid var(--copper);
+    box-shadow: 0 0 0 4px var(--void), 0 0 24px rgba(255,106,43,.18), inset 0 0 30px rgba(0,0,0,.6);
+    padding:22px 18px 26px;
+    background:linear-gradient(180deg, #161210, #0d0b0a);
+    clip-path: polygon(0 12px,12px 12px,12px 0,calc(100% - 12px) 0,calc(100% - 12px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 12px) calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 12px),0 calc(100% - 12px));
+  }
+  .title{
+    font-size:15px; line-height:1.7; text-align:center; color:var(--ember);
+    text-shadow:0 0 8px rgba(255,106,43,.7), 0 0 18px rgba(255,106,43,.3);
+    margin:0 0 4px;
+  }
+  .subtitle{ text-align:center; font-size:10px; color:var(--bone-dim); margin:0 0 22px; letter-spacing:2px;}
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:10px; color:var(--copper); margin-bottom:6px; letter-spacing:1px;}
+  select, input[type=range]{
+    width:100%; background:var(--void-2); color:var(--bone); border:2px solid var(--copper);
+    font-family:'Space Mono',monospace; font-size:13px; padding:8px; -webkit-appearance:none; appearance:none;
+    touch-action: pan-x;
+  }
+  select{cursor:pointer;}
+  input[type=range]{ -webkit-appearance:none; height:48px; padding:0 10px; }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:36px; height:46px; background:var(--ember);
+    box-shadow:0 0 10px rgba(255,106,43,.85); border:1px solid #fff2;
+  }
+  .bpmval{ color:var(--ember); font-weight:bold;}
+  .note{ font-size:9px; color:var(--bone-dim); line-height:1.5; margin-top:10px;}
+  button{
+    font-family:'Press Start 2P', monospace; cursor:pointer; border:none; outline:none;
+  }
+  .btn{
+    width:100%; padding:14px 10px; margin-top:6px; font-size:12px; letter-spacing:1px;
+    background:var(--ember); color:#1a0c04; border:2px solid #1a0c04;
+    box-shadow:0 4px 0 var(--ember-dim), 0 0 18px rgba(255,106,43,.4);
+    clip-path: polygon(0 8px,8px 8px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 8px),0 calc(100% - 8px));
+  }
+  .btn:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--ember-dim); }
+
+  /* ---------- app screen ---------- */
+  #app{ flex-direction:column; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 12px 6px; gap:8px; flex-shrink:0;
+  }
+  .brand{ font-size:9px; color:var(--ember); text-shadow:0 0 6px rgba(255,106,43,.6); }
+  .iconbtn{
+    width:40px; height:40px; background:var(--void-2); border:2px solid var(--copper); color:var(--bone);
+    font-size:14px; display:flex; align-items:center; justify-content:center;
+    clip-path: polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px));
+  }
+  .iconbtn.active{ background:var(--ember); color:#1a0c04; border-color:#1a0c04; }
+  .iconbtn.rand{ flex:1; font-size:8px; line-height:1.4; white-space:normal; padding:4px; }
+
+  .stepled-row{ display:flex; gap:3px; padding:8px 10px 4px; flex-shrink:0; }
+  .bleedRow{ padding:0 10px 4px; flex-shrink:0; }
+  .bleedRow .sliderWrap{ display:flex; align-items:center; position:relative; }
+  .bleedRow input[type=range]{ width:100%; height:48px; }
+  .stepled{ flex:1; height:8px; background:#221b16; border:1px solid #000; }
+  .stepled.on{ background:var(--ember); box-shadow:0 0 6px rgba(255,106,43,.9); }
+  .stepled.now{ background:var(--bone); box-shadow:0 0 8px #fff; }
+  .steledc.on{ background:var(--teal) !important; box-shadow:0 0 6px rgba(60,110,106,.9) !important; }
+  .synthCBar{ padding:0 10px 4px; border-top:1px solid #1f1c19; flex-shrink:0; }
+  .synthCControls{ display:flex; gap:6px; padding:4px 0 6px; }
+  .stepled.on{ background:var(--ember); box-shadow:0 0 6px rgba(255,106,43,.9); }
+  .stepled.now{ background:var(--bone); box-shadow:0 0 8px #fff; }
+
+  .padwrap{ flex:1; padding:10px 12px; display:flex; flex-direction:column; min-height:140px; }
+  .axislabel{ display:flex; justify-content:space-between; align-items:center; font-size:8px; color:var(--copper); padding:0 2px; letter-spacing:1px;}
+  .xyClearBtn{
+    background:var(--void-2); border:1px solid var(--copper); color:var(--copper);
+    font-family:'Press Start 2P',monospace; font-size:7px; padding:3px 8px;
+  }
+  #xyCanvas{
+    flex:1; width:100%; min-width:0; min-height:120px; display:block;
+    border:2px solid var(--copper); background:#0c0a09; touch-action:none;
+    box-shadow:inset 0 0 30px rgba(0,0,0,.7), 0 0 18px rgba(255,106,43,.08);
+  }
+  .ylabelwrap{ display:flex; flex:1; min-height:0; }
+  .yaxis{ writing-mode:vertical-rl; transform:rotate(180deg); font-size:8px; color:var(--copper); padding:4px; letter-spacing:1px; display:flex; align-items:center; }
+
+  .bottombar{
+    padding:4px 12px calc(8px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:4px;
+    flex-shrink:0; overflow:visible;
+  }
+  .readout{
+    display:flex; justify-content:space-between; font-size:9px; color:var(--bone-dim);
+    padding:0 2px;
+  }
+  .readout span{ color:var(--teal); }
+  .hfrow{ display:flex; align-items:center; gap:8px; }
+  .hfrow input[type=range]{ height:48px; flex:1; min-width:0; }
+  .sliderWrap{ position:relative; flex:1; min-width:0; display:flex; align-items:center; }
+  .sliderWrap label{
+    position:absolute; left:10px; z-index:1; pointer-events:none;
+    font-family:'Space Mono',monospace; font-size:12px; font-weight:700;
+    color:#ffffff; letter-spacing:1px;
+    text-shadow:0 1px 4px rgba(0,0,0,1), 0 0 8px rgba(0,0,0,1), 1px 1px 0 rgba(0,0,0,1);
+  }
+  .sliderWrap input[type=range]{ width:100%; }
+
+  .drumModule{
+    margin-top:10px; padding-top:10px;
+    border-top:2px dashed var(--ember-dim);
+  }
+  .drumHeader{
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;
+  }
+  .drumTitle{ font-size:8px; color:var(--teal); letter-spacing:1px; text-shadow:0 0 6px rgba(60,110,106,.7); }
+  .drumToggleBtn{
+    width:auto; height:auto; padding:6px 10px; font-size:8px; font-family:'Press Start 2P',monospace;
+  }
+  .drumToggleBtn.active, .drumToggleBtn.autoLit{ background:var(--teal); color:var(--bone); border-color:#1a0c04; }
+  .drumBtnRow{ display:flex; gap:6px; margin-bottom:8px; }
+  .drumBtnRow .drumToggleBtn{ flex:1; }
+  /* ---- Responsive: shrink sliders on short screens so XY pad survives ---- */
+  @media (max-height: 750px){
+    input[type=range]{ height:38px; }
+    input[type=range]::-webkit-slider-thumb{ width:30px; height:36px; }
+    .hfrow input[type=range]{ height:38px; }
+    .bleedRow input[type=range]{ height:38px; }
+    .stepled-row{ padding:4px 10px 2px; }
+    .bleedRow{ padding:0 10px 2px; }
+    .synthCControls{ padding:2px 0 4px; }
+    .bottombar{ padding:4px 12px calc(6px + env(safe-area-inset-bottom)); }
+    .padwrap{ padding:6px 12px; }
+  }
+  @media (max-height: 620px){
+    input[type=range]{ height:30px; }
+    input[type=range]::-webkit-slider-thumb{ width:24px; height:28px; }
+    .hfrow input[type=range]{ height:30px; }
+    .bleedRow input[type=range]{ height:30px; }
+    .sliderWrap label{ font-size:10px; }
+    .stepled-row{ padding:2px 10px 1px; }
+    .bleedRow{ padding:0 10px 1px; }
+    .topbar{ padding:6px 12px 4px; }
+    .padwrap{ padding:4px 10px; }
+  }
+  /* XY canvas always gets at least 120px — if it can't, something else scrolls */
+  #xyCanvas{ min-height:120px; }
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+<div class="vignette"></div>
+
+<!-- ================= INIT SCREEN ================= -->
+<div id="init" class="screen">
+  <div class="coffin-card">
+    <p class="title pixel">COUGH<br>IN TO THE<br>COFFIN</p>
+    <p class="subtitle">one voice. many ghosts.</p>
+
+    <div class="field">
+      <label>TEMPO — <span class="bpmval" id="bpmVal">72</span> BPM</label>
+      <input type="range" id="bpmSlider" min="48" max="132" value="72" step="1">
+    </div>
+
+    <div class="field">
+      <label>ROOT KEY</label>
+      <select id="keySelect"></select>
+    </div>
+
+    <div class="field">
+      <label>MAQAM / SCALE</label>
+      <select id="scaleSelect"></select>
+    </div>
+
+    <button class="btn" id="enterBtn">ENTER ▸</button>
+    <p class="note">Tap ENTER to wake the instrument. Headphones recommended. This page generates all sound live — no samples, one morphing oscillator voice plus a harmonically linked twin.</p>
+  </div>
+</div>
+
+<!-- ================= MAIN APP ================= -->
+<div id="app" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" id="playBtn">❙❙</button>
+    <button class="iconbtn rand pixel" id="randBtn">HOLD TO SHUFFLE</button>
+    <button class="iconbtn drumToggleBtn active" id="resolveBtn" style="font-size:7px;">RESOLVE<br>EVERY 4</button>
+    <button class="iconbtn drumToggleBtn pixel" id="resetBtn" style="font-size:7px;">RESET<br>ALL</button>
+  </div>
+
+  <div class="stepled-row" id="stepRow"></div>
+  <div class="bleedRow">
+    <div class="sliderWrap">
+      <label>BLEED A</label>
+      <input type="range" id="bleedSlider" min="0" max="100" value="0">
+    </div>
+  </div>
+
+  <div class="padwrap">
+    <div class="axislabel"><span>◂ DARK / THUD</span><button class="xyClearBtn" id="xyClearBtn">CLR</button><span>BRIGHT / HISS ▸</span></div>
+    <div class="ylabelwrap">
+      <div class="yaxis">CLEAN ▾ &nbsp;&nbsp;&nbsp; ▴ DIRTY/RES</div>
+      <canvas id="xyCanvas"></canvas>
+    </div>
+  </div>
+
+  <div class="synthCBar">
+    <div class="stepled-row" id="stepRowC"></div>
+    <div class="bleedRow">
+      <div class="sliderWrap">
+        <label>BLEED B</label>
+        <input type="range" id="bleedSliderC" min="0" max="100" value="0">
+      </div>
+    </div>
+    <div class="synthCControls">
+      <button class="iconbtn drumToggleBtn active pixel" id="synthCBtn" style="font-size:7px;">SYNTH B</button>
+      <button class="iconbtn rand pixel" id="randBtnC">HOLD TO SHUFFLE</button>
+      <button class="iconbtn drumToggleBtn pixel" id="delayCBtn" style="font-size:7px;">DELAY</button>
+    </div>
+    <div class="bleedRow">
+      <div class="sliderWrap">
+        <label>GLIDE</label>
+        <input type="range" id="glideSliderC" min="0" max="100" value="0">
+      </div>
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <div class="readout">
+      <span id="roKey">C · Hijaz</span>
+      <span id="roLoop" style="color:var(--teal); display:none;">LOOP 1/4</span>
+      <span id="roBpm" style="color:var(--ember)">72 BPM</span>
+    </div>
+    <div class="hfrow">
+      <div class="sliderWrap">
+        <label id="stepCountLabel" style="font-weight:700;">STEPS — 16</label>
+        <input type="range" id="stepCountSlider" min="1" max="16" value="16" step="1">
+      </div>
+      <button class="iconbtn drumToggleBtn pixel" id="juggleBtn" style="font-size:7px; white-space:nowrap; padding:4px 8px;">JUGGLE</button>
+    </div>
+
+    <div class="drumModule">
+      <div class="drumHeader">
+        <span class="pixel drumTitle">DRUM MACHINE</span>
+      </div>
+      <div class="drumBtnRow">
+        <button class="iconbtn drumToggleBtn" id="drumMuteBtn">MUTE</button>
+        <button class="iconbtn drumToggleBtn" id="drumLockBtn" style="font-size:7px;">LOCK<br>TO SYNTH</button>
+        <button class="iconbtn drumToggleBtn" id="gateRevBtn" style="font-size:7px;">GATE<br>REV</button>
+        <button class="iconbtn drumToggleBtn" id="drumClearBtn">CLEAR</button>
+      </div>
+      <div class="hfrow">
+        <div class="sliderWrap">
+          <label>DRUM VOL</label>
+          <input type="range" id="drumVolSlider" min="0" max="100" value="70">
+        </div>
+      </div>
+      <div class="hfrow">
+        <div class="sliderWrap">
+          <label>BEAT STYLE</label>
+          <input type="range" id="drumStyleSlider" min="0" max="100" value="0">
+        </div>
+        <button class="xyClearBtn" id="styleClearBtn">CLR</button>
+      </div>
+      <div class="hfrow">
+        <div class="sliderWrap">
+          <label>DRUM KITS</label>
+          <input type="range" id="percMixSlider" min="0" max="100" value="0">
+        </div>
+        <button class="xyClearBtn" id="kitsClearBtn">CLR</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     SCALES — wide-ranging, weighted toward Middle Eastern maqamat.
+     Values are 12-TET approximations of intervals that traditionally
+     include quarter-tones; noted where relevant.
+     ============================================================ */
+  const KEYS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const SCALES = {
+    "Hijaz":                 [0,1,4,5,7,8,10],
+    "Hijaz Kar":              [0,1,4,5,7,8,11],
+    "Double Harmonic":        [0,1,4,5,7,8,11],
+    "Nahawand":               [0,2,3,5,7,8,10],
+    "Kurd (Phrygian)":        [0,1,3,5,7,8,10],
+    "Rast (quartertone≈)":    [0,2,4,5,7,9,10],
+    "Bayati (quartertone≈)":  [0,1,3,5,7,8,10],
+    "Saba (quartertone≈)":    [0,1,3,4,6,8,10],
+    "Persian":                [0,1,4,5,6,8,11],
+    "Phrygian Dominant":      [0,1,4,5,7,8,10],
+    "Harmonic Minor":         [0,2,3,5,7,8,11],
+    "Lydian":                 [0,2,4,6,7,9,11],
+    "Whole Tone":             [0,2,4,6,8,10],
+    "Minor Pentatonic":       [0,3,5,7,10],
+    "Chromatic":              [0,1,2,3,4,5,6,7,8,9,10,11]
+  };
+
+  KEYS.forEach((k,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=k; document.getElementById('keySelect').appendChild(o); });
+  Object.keys(SCALES).forEach(name=>{ const o=document.createElement('option'); o.value=name; o.textContent=name; document.getElementById('scaleSelect').appendChild(o); });
+  document.getElementById('scaleSelect').value = "Hijaz";
+
+  const bpmSlider = document.getElementById('bpmSlider');
+  const bpmVal = document.getElementById('bpmVal');
+  bpmSlider.addEventListener('input', ()=> bpmVal.textContent = bpmSlider.value);
+
+  /* ============================================================
+     STATE
+     ============================================================ */
+  let rootIdx = 0;
+  let scaleArr = SCALES["Hijaz"];
+  let bpm = 72;
+  const HF_TAME_FIXED = 0.6; // baked-in, keeps brighter hits from feeling louder — no longer user-controlled
+  let bleedAmt = 0; // 0 = short, punchy notes · 1 = notes stretch to nearly touch the next hit
+  let bleedAmtC = 0;
+  let glideTimeC = 0;
+  let lastFreqC = 220;   // tracks the previous note's freq for the glide ramp
+
+  const xy = { x:0.5, y:0.3 }; // x: tone(dark->bright)  y: texture(clean->dirty)
+
+  let ctx, master, masterGain, waveshaper, compressor, hiShelf, synthDuck;
+  let voiceA, voiceB, voiceC, drums;
+  let delayCWet, delayCNode, delayCFeedback;
+  let delayCEnabled = false;
+  let synthCEnabled = true;
+  let lastDegC = 0, lastOctC = 3;
+  let stepDataC = Array.from({length:16}, ()=>({aFire:false}));
+  let shufflingC = false;
+  let xyAutoC = new Array(16).fill(null);
+  let drumMuted = false;
+  let gateRevActive = false;
+  let gateRevSend, gateRevConv, gateRevWet;
+  let gateRevAutomation = new Array(16).fill(false);
+  let gateRevFlash = new Array(16).fill(false);
+  let drumSynthLock = false;
+  let muteAutomation = new Array(16).fill(false);
+  let mutedFlash = new Array(16).fill(false);
+  let xyAutomation = new Array(16).fill(null);
+  let styleAutomation = new Array(16).fill(null);
+  let kitsAutomation = new Array(16).fill(null);
+  let styleDragging = false;
+  let kitsDragging = false;
+  let drumStyle = 0;
+  let drumPercMix = 0;
+  let lastDegA = 0, lastOctA = 3;
+  const HARMONIC_OFFSETS = [2,4,-3,1,-4,3,5];
+
+  let pattern = { swing:0.02 };
+
+  let running = false, schedulerTimer = null;
+  let currentStep = 0, nextNoteTime = 0;
+  let stepCount = 16;
+  let juggleEnabled = false;
+  let juggleMasterCount = 16;
+  let jugglePlan = [];
+  let juggleIndex = 0;
+  let juggleStepPos = 0;
+  let juggleCycleCount = 0;      // increments when the full juggle plan cycles once
+  let resolutionJugglePlan = []; // special juggle plan used during the resolve cycle
+  let inResolutionJuggle = false;
+  const LOOKAHEAD = 25, SCHEDULE_AHEAD = 0.12;
+  let firedFlash = new Array(16).fill(0);
+  let resolveEnabled = true;
+  let loopCounter = 0;
+  let resolvedStepData = null;
+  let resolvedStepDataC = null;
+  let breakdownPlan = null;
+  let lastBreakdownRebuild = 0;
+
+  /* ============================================================
+     AUDIO HELPERS
+     ============================================================ */
+  function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+
+  function noteFreq(root, semitoneOffset, octave){
+    const midi = octave*12 + root + semitoneOffset + 12; // C4 = midi 60
+    return 440 * Math.pow(2, (midi-69)/12);
+  }
+  function degreeToFreq(degreeIndex, octave){
+    const N = scaleArr.length;
+    const oct = octave + Math.floor(degreeIndex/N);
+    const idx = ((degreeIndex % N) + N) % N;
+    return noteFreq(rootIdx, scaleArr[idx], oct);
+  }
+
+  function makeTapeCurve(amount){
+    const n = 1024, curve = new Float32Array(n);
+    for(let i=0;i<n;i++){
+      const x = (i*2)/n - 1;
+      curve[i] = Math.tanh(x*amount) / Math.tanh(amount);
+    }
+    return curve;
+  }
+
+  function makeNoiseBuffer(){
+    const len = ctx.sampleRate*2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+    return buf;
+  }
+
+  // Gated reverb IR: noise that builds quickly to full, sustains, then
+  // cuts off sharply (like an 80s gated reverb). The gate time controls
+  // how long before the hard cutoff.
+  function makeGatedReverbIR(gateTime=0.18, totalDur=0.28){
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * totalDur);
+    const buf = ctx.createBuffer(2, len, sr);
+    for(let ch=0; ch<2; ch++){
+      const d = buf.getChannelData(ch);
+      for(let i=0; i<len; i++){
+        const t = i/sr;
+        const attack = Math.min(1, t/0.015);         // fast 15ms attack
+        const gate   = t < gateTime ? 1 : 0;          // hard cut at gateTime
+        const diffuse = Math.exp(-t*3.5);              // slight decay within gate
+        d[i] = (Math.random()*2-1) * attack * gate * diffuse * 0.9;
+      }
+    }
+    return buf;
+  }
+
+  function createVoice(level, pan){
+    const oscSine = ctx.createOscillator(); oscSine.type='sine';
+    const oscTri  = ctx.createOscillator(); oscTri.type='triangle';
+    const oscSaw  = ctx.createOscillator(); oscSaw.type='sawtooth';
+    const gSine = ctx.createGain(); gSine.gain.value=0;
+    const gTri  = ctx.createGain(); gTri.gain.value=0;
+    const gSaw  = ctx.createGain(); gSaw.gain.value=0;
+
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = makeNoiseBuffer(); noiseSrc.loop = true;
+    const noiseFilter = ctx.createBiquadFilter(); noiseFilter.type='bandpass'; noiseFilter.frequency.value=1800; noiseFilter.Q.value=1.1;
+    const gNoise = ctx.createGain(); gNoise.gain.value=0;
+
+    const filter = ctx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=400; filter.Q.value=0.7;
+    const drive = ctx.createGain(); drive.gain.value=1.0;
+    const outGain = ctx.createGain(); outGain.gain.value=level;
+    const panner = ctx.createStereoPanner(); panner.pan.value=pan;
+
+    oscSine.connect(gSine).connect(filter);
+    oscTri.connect(gTri).connect(filter);
+    oscSaw.connect(gSaw).connect(filter);
+    noiseSrc.connect(noiseFilter).connect(gNoise).connect(filter);
+    filter.connect(drive).connect(outGain).connect(panner).connect(synthDuck);
+
+    [oscSine,oscTri,oscSaw,noiseSrc].forEach(n=>n.start());
+
+    return { oscSine,oscTri,oscSaw,gSine,gTri,gSaw,noiseFilter,gNoise,filter,drive,outGain,panner };
+  }
+
+  // Synthesized drum kit: kick, snare, closed/open hat, each with five
+  // selectable timbral variants blended by the Drum Kits slider.
+  // Persistent oscillators/noise, retriggered via gain envelopes, so
+  // rapid rolls just restart cleanly.
+  function createDrumEngine(){
+    const bus = ctx.createGain(); bus.gain.value=0.85; // pre-shaper bus level — headroom for simultaneous hits
+    const drumGain = ctx.createGain(); drumGain.gain.value=1.0; // post-chain trim, controlled by DRUM VOL slider
+
+    // Drum-bus tape warmth: gentle saturation (1.6 curve, not 3.0),
+    // so the character comes from the saturation shape, not overdriving it.
+    const drumShaper = ctx.createWaveShaper();
+    drumShaper.curve = makeTapeCurve(1.6);
+    drumShaper.oversample = '2x';
+
+    // Drum-bus glue compressor: punchy but transparent.
+    const drumComp = ctx.createDynamicsCompressor();
+    drumComp.threshold.value = -16;
+    drumComp.knee.value = 6;
+    drumComp.ratio.value = 3;
+    drumComp.attack.value = 0.003;
+    drumComp.release.value = 0.12;
+
+    // one shared looping noise source feeds every noise-based branch below
+    const noise = ctx.createBufferSource(); noise.buffer = makeNoiseBuffer(); noise.loop = true;
+
+    // ---- KICK variants ----
+    // K1 Sub Thump: deep, long, boomy. K2 Tight Click: punchier/shorter.
+    // K3 Distorted Knock: sawtooth, gritty. K4 Round Tom: triangle, mid/rounder.
+    // K5 Industrial Knock: square, very short and aggressive.
+    const oscKick1 = ctx.createOscillator(); oscKick1.type='sine';
+    const gKick1 = ctx.createGain(); gKick1.gain.value=0;
+    const oscKick2 = ctx.createOscillator(); oscKick2.type='sine';
+    const gKick2 = ctx.createGain(); gKick2.gain.value=0;
+    const oscKick3 = ctx.createOscillator(); oscKick3.type='sawtooth';
+    const gKick3 = ctx.createGain(); gKick3.gain.value=0;
+    const oscKick4 = ctx.createOscillator(); oscKick4.type='triangle';
+    const gKick4 = ctx.createGain(); gKick4.gain.value=0;
+    const oscKick5 = ctx.createOscillator(); oscKick5.type='square';
+    const gKick5 = ctx.createGain(); gKick5.gain.value=0;
+    const kickClickFilter = ctx.createBiquadFilter(); kickClickFilter.type='highpass'; kickClickFilter.frequency.value=2500;
+    const gKickClick = ctx.createGain(); gKickClick.gain.value=0;
+
+    const kickPanner = ctx.createStereoPanner(); kickPanner.pan.value = -0.08;
+    oscKick1.connect(gKick1).connect(kickPanner);
+    oscKick2.connect(gKick2).connect(kickPanner);
+    oscKick3.connect(gKick3).connect(kickPanner);
+    oscKick4.connect(gKick4).connect(kickPanner);
+    oscKick5.connect(gKick5).connect(kickPanner);
+    noise.connect(kickClickFilter).connect(gKickClick).connect(kickPanner);
+    kickPanner.connect(bus);
+
+    // ---- SNARE variants ----
+    // S1 Noise Snare, S2 Clap, S3 Rimshot, S4 Tight Pop (short/narrow),
+    // S5 Sizzle Wash (airier, longer noise tail).
+    const snareFilter1 = ctx.createBiquadFilter(); snareFilter1.type='bandpass'; snareFilter1.frequency.value=1800; snareFilter1.Q.value=1.1;
+    const gSnare1Noise = ctx.createGain(); gSnare1Noise.gain.value=0;
+    const oscSnare1Tone = ctx.createOscillator(); oscSnare1Tone.type='triangle'; oscSnare1Tone.frequency.value=190;
+    const gSnare1Tone = ctx.createGain(); gSnare1Tone.gain.value=0;
+
+    const clapFilter = ctx.createBiquadFilter(); clapFilter.type='bandpass'; clapFilter.frequency.value=2100; clapFilter.Q.value=2.2;
+    const gClap = ctx.createGain(); gClap.gain.value=0;
+
+    const oscRim = ctx.createOscillator(); oscRim.type='square';
+    oscRim.frequency.value = noteFreq(rootIdx, scaleArr[Math.min(2, scaleArr.length-1)], 5);
+    const gRim = ctx.createGain(); gRim.gain.value=0;
+    const rimClickFilter = ctx.createBiquadFilter(); rimClickFilter.type='highpass'; rimClickFilter.frequency.value=4500;
+    const gRimClick = ctx.createGain(); gRimClick.gain.value=0;
+
+    const popFilter = ctx.createBiquadFilter(); popFilter.type='bandpass'; popFilter.frequency.value=2400; popFilter.Q.value=1.8;
+    const gPop = ctx.createGain(); gPop.gain.value=0;
+
+    const sizzleFilter = ctx.createBiquadFilter(); sizzleFilter.type='highpass'; sizzleFilter.frequency.value=2200;
+    const gSizzle = ctx.createGain(); gSizzle.gain.value=0;
+
+    const snarePanner = ctx.createStereoPanner(); snarePanner.pan.value = 0.1;
+    snareFilter1.connect(gSnare1Noise).connect(snarePanner);
+    noise.connect(snareFilter1);
+    oscSnare1Tone.connect(gSnare1Tone).connect(snarePanner);
+    clapFilter.connect(gClap).connect(snarePanner);
+    noise.connect(clapFilter);
+    oscRim.connect(gRim).connect(snarePanner);
+    noise.connect(rimClickFilter).connect(gRimClick).connect(snarePanner);
+    noise.connect(popFilter).connect(gPop).connect(snarePanner);
+    noise.connect(sizzleFilter).connect(gSizzle).connect(snarePanner);
+    snarePanner.connect(bus);
+
+    // ---- HAT variants (closed) ----
+    // H1 Soft, H2 Bright (original), H3 Metallic/shimmer,
+    // H4 Tick (woodblock-ish), H5 Tight Click (sharp, narrow, very short).
+    const hatFilter1 = ctx.createBiquadFilter(); hatFilter1.type='highpass'; hatFilter1.frequency.value=5800;
+    const gHat1 = ctx.createGain(); gHat1.gain.value=0;
+    const hatFilter2 = ctx.createBiquadFilter(); hatFilter2.type='highpass'; hatFilter2.frequency.value=7200;
+    const gHat2 = ctx.createGain(); gHat2.gain.value=0;
+    const hatFilter3 = ctx.createBiquadFilter(); hatFilter3.type='bandpass'; hatFilter3.frequency.value=9000; hatFilter3.Q.value=3.5;
+    const gHat3 = ctx.createGain(); gHat3.gain.value=0;
+    const hatFilter4 = ctx.createBiquadFilter(); hatFilter4.type='bandpass'; hatFilter4.frequency.value=3500; hatFilter4.Q.value=4.0;
+    const gHat4 = ctx.createGain(); gHat4.gain.value=0;
+    const hatFilter5 = ctx.createBiquadFilter(); hatFilter5.type='highpass'; hatFilter5.frequency.value=8500; hatFilter5.Q.value=6.0;
+    const gHat5 = ctx.createGain(); gHat5.gain.value=0;
+    // H6 Choked hat: very short, almost like a muffled click.
+    const hatFilter6 = ctx.createBiquadFilter(); hatFilter6.type='bandpass'; hatFilter6.frequency.value=6000; hatFilter6.Q.value=5.0;
+    const gHat6 = ctx.createGain(); gHat6.gain.value=0;
+    // H7 Pinched hat: narrow mid-high bandpass, controlled, not harsh.
+    const hatFilter7 = ctx.createBiquadFilter(); hatFilter7.type='bandpass'; hatFilter7.frequency.value=7800; hatFilter7.Q.value=3.2;
+    const gHat7 = ctx.createGain(); gHat7.gain.value=0;
+    // H8 Crisp digital: extremely short, ultra-high, almost percussive click.
+    const hatFilter8 = ctx.createBiquadFilter(); hatFilter8.type='bandpass'; hatFilter8.frequency.value=12000; hatFilter8.Q.value=8.0;
+    const gHat8 = ctx.createGain(); gHat8.gain.value=0;
+    const gHatOpen = ctx.createGain(); gHatOpen.gain.value=0;
+
+    const hatPanner = ctx.createStereoPanner(); hatPanner.pan.value = -0.45;
+    const hatOpenPanner = ctx.createStereoPanner(); hatOpenPanner.pan.value = 0.45;
+    noise.connect(hatFilter1).connect(gHat1).connect(hatPanner);
+    noise.connect(hatFilter2).connect(gHat2).connect(hatPanner);
+    noise.connect(hatFilter3).connect(gHat3).connect(hatPanner);
+    noise.connect(hatFilter4).connect(gHat4).connect(hatPanner);
+    noise.connect(hatFilter5).connect(gHat5).connect(hatPanner);
+    noise.connect(hatFilter6).connect(gHat6).connect(hatPanner);
+    noise.connect(hatFilter7).connect(gHat7).connect(hatPanner);
+    noise.connect(hatFilter8).connect(gHat8).connect(hatPanner);
+    hatFilter2.connect(gHatOpen).connect(hatOpenPanner);
+    hatPanner.connect(bus);
+    hatOpenPanner.connect(bus);
+
+    // K6 Subsonic: very deep sine, long rumble, sub-bass feel.
+    const oscKick6 = ctx.createOscillator(); oscKick6.type='sine';
+    const gKick6 = ctx.createGain(); gKick6.gain.value=0;
+    // K7 Snap: no tone, just the noise-click transient — percussive but pitchless.
+    const snapFilter = ctx.createBiquadFilter(); snapFilter.type='bandpass'; snapFilter.frequency.value=1200; snapFilter.Q.value=2.0;
+    const gSnap = ctx.createGain(); gSnap.gain.value=0;
+    // K8 Layered punch: sine+triangle blend for a rounder, fuller attack.
+    const oscKick8 = ctx.createOscillator(); oscKick8.type='triangle';
+    const gKick8 = ctx.createGain(); gKick8.gain.value=0;
+    oscKick6.connect(gKick6).connect(kickPanner);
+    noise.connect(snapFilter).connect(gSnap).connect(kickPanner);
+    oscKick8.connect(gKick8).connect(kickPanner);
+
+    // S6 Brush: low-cut soft noise, long and airy.
+    const brushFilter = ctx.createBiquadFilter(); brushFilter.type='bandpass'; brushFilter.frequency.value=900; brushFilter.Q.value=0.6;
+    const gBrush = ctx.createGain(); gBrush.gain.value=0;
+    // S7 Electro snap: short, mid-heavy, no tone — like a 909 snap.
+    const electroFilter = ctx.createBiquadFilter(); electroFilter.type='bandpass'; electroFilter.frequency.value=3500; electroFilter.Q.value=3.5;
+    const gElectro = ctx.createGain(); gElectro.gain.value=0;
+    // S8 Conga: tuned triangle tone, minimal noise — tonal percussion.
+    const oscConga = ctx.createOscillator(); oscConga.type='triangle'; oscConga.frequency.value=280;
+    const gConga = ctx.createGain(); gConga.gain.value=0;
+    noise.connect(brushFilter).connect(gBrush).connect(snarePanner);
+    noise.connect(electroFilter).connect(gElectro).connect(snarePanner);
+    oscConga.connect(gConga).connect(snarePanner);
+
+    // Tom voice — used for the end-of-loop fill pattern, not the regular
+    // interpreted beat. Triangle through a gentle lowpass for body.
+    const oscTom = ctx.createOscillator(); oscTom.type='triangle';
+    const tomFilter = ctx.createBiquadFilter(); tomFilter.type='lowpass'; tomFilter.frequency.value=1400; tomFilter.Q.value=0.8;
+    const gTom = ctx.createGain(); gTom.gain.value=0;
+    const tomNoiseFilter = ctx.createBiquadFilter(); tomNoiseFilter.type='bandpass'; tomNoiseFilter.frequency.value=3000; tomNoiseFilter.Q.value=1.5;
+    const gTomNoise = ctx.createGain(); gTomNoise.gain.value=0;
+    const tomPanner = ctx.createStereoPanner(); tomPanner.pan.value = 0;
+    oscTom.connect(tomFilter).connect(gTom).connect(tomPanner);
+    noise.connect(tomNoiseFilter).connect(gTomNoise).connect(tomPanner);
+    tomPanner.connect(bus);
+
+    bus.connect(drumShaper).connect(drumComp).connect(drumGain).connect(master);
+
+    [oscKick1,oscKick2,oscKick3,oscKick4,oscKick5,oscKick6,oscKick8,noise,oscSnare1Tone,oscRim,oscConga,oscTom].forEach(n=>n.start());
+
+    return {
+      oscKick1,gKick1, oscKick2,gKick2, oscKick3,gKick3, oscKick4,gKick4, oscKick5,gKick5,
+      oscKick6,gKick6, gSnap, oscKick8,gKick8, kickClickFilter,gKickClick,
+      snareFilter1,gSnare1Noise, oscSnare1Tone,gSnare1Tone, gClap, oscRim,gRim,gRimClick, gPop, gSizzle, gBrush, gElectro, oscConga,gConga,
+      gHat1,gHat2,gHat3,gHat4,gHat5,gHat6,gHat7,gHat8,gHatOpen,
+      oscTom,gTom,tomFilter,tomNoiseFilter,gTomNoise,tomPanner,
+      drumGain, drumShaper, drumComp, bus
+    };
+  }
+
+  // Spawn a fresh oscillator for each hit — no shared state, no retrigger
+  // overlap. The node connects to the drum bus, plays its envelope, then
+  // disconnects and is garbage-collected automatically.
+  function spawnOsc(type, freq, time, attack, decay, peak, dest){
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    osc.connect(g).connect(dest);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(Math.max(peak,0.0006), time+attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, time+attack+decay);
+    osc.start(time); osc.stop(time+attack+decay+0.05);
+    return osc;
+  }
+  function spawnNoise(filterType, freq, Q, time, attack, decay, peak, dest){
+    const src = ctx.createBufferSource(); src.buffer = makeNoiseBuffer();
+    const filt = ctx.createBiquadFilter();
+    filt.type = filterType; filt.frequency.value = freq; filt.Q.value = Q;
+    const g = ctx.createGain();
+    src.connect(filt).connect(g).connect(dest);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(Math.max(peak,0.0006), time+attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, time+attack+decay);
+    src.start(time); src.stop(time+attack+decay+0.05);
+  }
+
+  // Triangular crossfade weight.
+  function triWeight(t, center, width){ return Math.max(0, 1 - Math.abs(t-center)/width); }
+
+  // Kick-triggered sidechain ducking.
+  function duckSynth(time, amount, release){
+    synthDuck.gain.cancelScheduledValues(time);
+    synthDuck.gain.setValueAtTime(1.0, time);
+    synthDuck.gain.linearRampToValueAtTime(1.0-amount, time+0.012);
+    synthDuck.gain.exponentialRampToValueAtTime(1.0, time+0.012+release);
+  }
+
+  function triggerKick(time, vel, skipDuck=false){
+    const mix = drumPercMix; const d = drums.bus;
+    const S = 1/7;
+    const w1=triWeight(mix,0,S),w2=triWeight(mix,S,S),w3=triWeight(mix,2*S,S),
+          w4=triWeight(mix,3*S,S),w5=triWeight(mix,4*S,S),w6=triWeight(mix,5*S,S),
+          w7=triWeight(mix,6*S,S),w8=triWeight(mix,1,S);
+    if(w1>0.02){const o=spawnOsc('sine',130,time,0.002,0.18,0.85*vel*w1,d);o.frequency.exponentialRampToValueAtTime(35,time+0.16);}
+    if(w2>0.02){const o=spawnOsc('sine',190,time,0.001,0.085,0.82*vel*w2,d);o.frequency.exponentialRampToValueAtTime(60,time+0.08);}
+    if(w3>0.02){const o=spawnOsc('sawtooth',160,time,0.0008,0.05,0.78*vel*w3,d);o.frequency.exponentialRampToValueAtTime(50,time+0.05);}
+    if(w4>0.02){const o=spawnOsc('triangle',110,time,0.0015,0.12,0.80*vel*w4,d);o.frequency.exponentialRampToValueAtTime(42,time+0.12);}
+    if(w5>0.02){const o=spawnOsc('square',140,time,0.0006,0.045,0.82*vel*w5,d);o.frequency.exponentialRampToValueAtTime(55,time+0.045);}
+    if(w6>0.02){const o=spawnOsc('sine',70,time,0.003,0.24,0.80*vel*w6,d);o.frequency.exponentialRampToValueAtTime(22,time+0.22);}
+    if(w7>0.02) spawnNoise('bandpass',1200,2.0,time,0.0004,0.022,0.75*vel*w7,d);
+    if(w8>0.02){const o=spawnOsc('triangle',120,time,0.001,0.12,0.78*vel*w8,d);o.frequency.exponentialRampToValueAtTime(48,time+0.1);spawnOsc('sine',90,time,0.002,0.14,0.45*vel*w8,d);}
+    spawnNoise('highpass',2500,1.0,time,0.0005,0.012,(0.35+0.65*mix)*0.55*vel,d);
+    if(!skipDuck) duckSynth(time,0.3*vel,0.16);
+  }
+
+  function triggerSnare(time, vel){
+    const mix = drumPercMix; const d = drums.bus;
+    const S = 1/7;
+    const w1=triWeight(mix,0,S),w2=triWeight(mix,S,S),w3=triWeight(mix,2*S,S),
+          w4=triWeight(mix,3*S,S),w5=triWeight(mix,4*S,S),w6=triWeight(mix,5*S,S),
+          w7=triWeight(mix,6*S,S),w8=triWeight(mix,1,S);
+    if(w1>0.02){spawnNoise('bandpass',1500+Math.random()*700,1.1,time,0.0008,0.09,0.78*vel*w1,d);spawnOsc('triangle',190,time,0.0008,0.07,0.50*vel*w1,d);}
+    if(w2>0.02){const p=0.75*vel*w2;spawnNoise('bandpass',2100,2.2,time,0.0006,0.03,p,d);spawnNoise('bandpass',2100,2.2,time+0.014,0.0006,0.03,p*0.75,d);spawnNoise('bandpass',2100,2.2,time+0.028,0.0006,0.05,p*0.55,d);}
+    if(w3>0.02){spawnOsc('square',850+Math.random()*150,time,0.0006,0.045,0.75*vel*w3,d);spawnNoise('highpass',4500,1.0,time,0.0004,0.015,0.45*vel*w3,d);}
+    if(w4>0.02) spawnNoise('bandpass',2400,1.8,time,0.0004,0.04,0.78*vel*w4,d);
+    if(w5>0.02) spawnNoise('highpass',2200,1.0,time,0.0008,0.16,0.60*vel*w5,d);
+    if(w6>0.02) spawnNoise('bandpass',900,0.6,time,0.001,0.22,0.55*vel*w6,d);
+    if(w7>0.02) spawnNoise('bandpass',3500,3.5,time,0.0004,0.028,0.75*vel*w7,d);
+    if(w8>0.02) spawnOsc('triangle',260+Math.random()*40,time,0.001,0.1,0.72*vel*w8,d);
+  }
+
+  function triggerHat(time, vel, open){
+    const d = drums.bus;
+    if(open){spawnNoise('highpass',7200,1.0,time,0.0006,0.16,0.60*vel,d);return;}
+    const mix = drumPercMix;
+    const S = 1/7;
+    const w1=triWeight(mix,0,S),w2=triWeight(mix,S,S),w3=triWeight(mix,2*S,S),
+          w4=triWeight(mix,3*S,S),w5=triWeight(mix,4*S,S),w6=triWeight(mix,5*S,S),
+          w7=triWeight(mix,6*S,S),w8=triWeight(mix,1,S);
+    if(w1>0.02) spawnNoise('highpass',5800,1.0,time,0.0005,0.06,0.55*vel*w1,d);
+    if(w2>0.02) spawnNoise('highpass',7200,1.0,time,0.0005,0.04,0.58*vel*w2,d);
+    if(w3>0.02) spawnNoise('bandpass',9000,3.5,time,0.0005,0.09,0.58*vel*w3,d);
+    if(w4>0.02) spawnNoise('bandpass',3500,4.0,time,0.0004,0.018,0.52*vel*w4,d);
+    if(w5>0.02) spawnNoise('highpass',8500,6.0,time,0.0003,0.018,0.56*vel*w5,d);
+    if(w6>0.02) spawnNoise('bandpass',6000,5.0,time,0.0003,0.012,0.52*vel*w6,d);
+    if(w7>0.02) spawnNoise('bandpass',7800,3.2,time,0.0004,0.032,0.50*vel*w7,d);
+    if(w8>0.02) spawnNoise('bandpass',12000,8.0,time,0.0002,0.008,0.60*vel*w8,d);
+  }
+
+  function triggerTom(time, freq, vel){
+    const mix = drumPercMix;
+    const pitchMul = 0.6 + mix*1.2;
+    const f = freq*pitchMul;
+    const d = drums.bus;
+    const osc = ctx.createOscillator(); osc.type='triangle';
+    const filt = ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=900+mix*3100; filt.Q.value=0.8;
+    const g = ctx.createGain();
+    osc.connect(filt).connect(g).connect(d);
+    osc.frequency.setValueAtTime(f,time); osc.frequency.exponentialRampToValueAtTime(f*0.7,time+0.14);
+    g.gain.setValueAtTime(0.0001,time); g.gain.linearRampToValueAtTime(0.72*vel,time+0.002); g.gain.exponentialRampToValueAtTime(0.0001,time+0.17);
+    osc.start(time); osc.stop(time+0.22);
+    if(mix>0.1) spawnNoise('bandpass',1800+mix*4500,1.5,time,0.001,0.05,0.25*vel*mix,d);
+    const panPos = clamp01((freq-115)/(310-115));
+    drums.tomPanner.pan.setTargetAtTime((panPos*2-1)*0.6,time,0.02);
+  }
+
+  // End-of-loop fill: takes over the last 4 steps of a resolution loop with
+  // a descending tom run instead of the regular interpreted beat, landing
+  // with a reinforcing kick right on the final step.
+  // Every Beat Style gets its own fill *rhythm* (length, density,
+  // syncopation, roll likelihood); every Drum Kit position gets its own
+  // instrument *mix* for that fill (kick-heavy vs pure-tom vs hat/metallic-
+  // heavy). Both blend continuously via the same interpAnchors used
+  // elsewhere, so the breakdown genuinely changes character as either
+  // slider moves, not just the tom's pitch.
+  const FILL_STYLE_ANCHORS = [
+    { fillLen:1, density:1.00, syncProb:0.00, rollProb:0.00 }, // Shadow
+    { fillLen:2, density:0.80, syncProb:0.05, rollProb:0.00 }, // Sparse
+    { fillLen:4, density:0.85, syncProb:0.10, rollProb:0.05 }, // Pulse
+    { fillLen:2, density:1.00, syncProb:0.00, rollProb:0.00 }, // Locked Step
+    { fillLen:4, density:0.70, syncProb:0.35, rollProb:0.15 }, // Skip
+    { fillLen:4, density:1.00, syncProb:0.05, rollProb:0.10 }, // Backbeat
+    { fillLen:2, density:0.90, syncProb:0.05, rollProb:0.05 }, // Half-Time
+    { fillLen:6, density:0.90, syncProb:0.30, rollProb:0.20 }, // Push
+    { fillLen:6, density:1.00, syncProb:0.15, rollProb:0.40 }, // Osees
+    { fillLen:8, density:0.75, syncProb:0.45, rollProb:0.30 }, // Breaks
+    { fillLen:8, density:0.80, syncProb:0.55, rollProb:0.35 }, // IDM
+    { fillLen:8, density:0.95, syncProb:0.60, rollProb:0.50 }, // Chaos
+    { fillLen:8, density:1.00, syncProb:0.70, rollProb:0.65 }  // Frenzy
+  ];
+  const FILL_KIT_ANCHORS = [
+    { kickWeight:1.00, snareWeight:0.00, hatWeight:0.00, tomProminence:1.00 }, // Sub Thump
+    { kickWeight:0.85, snareWeight:0.20, hatWeight:0.05, tomProminence:0.95 }, // Tight Click
+    { kickWeight:0.70, snareWeight:0.40, hatWeight:0.15, tomProminence:0.85 }, // Distorted Knock
+    { kickWeight:0.55, snareWeight:0.15, hatWeight:0.10, tomProminence:1.00 }, // Round Tom
+    { kickWeight:0.35, snareWeight:0.45, hatWeight:0.65, tomProminence:0.70 }, // Industrial
+    { kickWeight:0.15, snareWeight:0.20, hatWeight:0.20, tomProminence:1.00 }, // Subsonic
+    { kickWeight:0.50, snareWeight:0.70, hatWeight:0.20, tomProminence:0.60 }, // Electro Snap
+    { kickWeight:0.20, snareWeight:0.55, hatWeight:0.35, tomProminence:0.80 }  // Conga/Tonal
+  ];
+
+  function buildBreakdownPlan(){
+    const sp = interpAnchors(FILL_STYLE_ANCHORS, drumStyle);
+    const kit = interpAnchors(FILL_KIT_ANCHORS, drumPercMix);
+    const fillLen = Math.max(1, Math.min(8, Math.round(sp.fillLen)));
+    const startStep = 16 - fillLen;
+    const plan = new Array(16).fill(null);
+    // Cap roll probability during fills — in Frenzy it reaches 0.65 which
+    // causes too many simultaneous transients stacking with the tom on the
+    // same step, spiking the drum bus even with corrected gain staging.
+    const fillRollProb = Math.min(sp.rollProb, 0.22);
+    const fillSyncProb = Math.min(sp.syncProb, 0.30);
+
+    // Density compensation: more hits in the fill = quieter each one.
+    // Expected simultaneous hits grows with fillLen, density, syncProb, rollProb.
+    // This scalar keeps the overall fill volume roughly constant across all styles.
+    const expectedHits = Math.max(1, fillLen * sp.density * (1 + fillSyncProb*0.5 + fillRollProb*0.3));
+    const densityScale = Math.min(1.0, Math.sqrt(2 / expectedHits));
+
+    for(let i=0; i<fillLen; i++){
+      const step = startStep + i;
+      const isLast = (i === fillLen-1);
+      const posFrac = fillLen>1 ? i/(fillLen-1) : 1;
+      if(!isLast && Math.random() >= sp.density) continue;
+
+      const entry = { extra: [] };
+      entry.tom = 310 - posFrac*(310-115);
+      entry.tomVel = (0.45 + posFrac*0.2) * Math.min(kit.tomProminence, 1.0) * densityScale;
+      if(Math.random() < kit.kickWeight*0.9) entry.kick = (0.40 + posFrac*0.18) * densityScale;
+      if(Math.random() < kit.snareWeight*0.6) entry.snare = (0.40 + posFrac*0.22) * densityScale;
+      if(Math.random() < kit.hatWeight*0.8) entry.hat = (0.35 + posFrac*0.22) * densityScale;
+      if(isLast){
+        if(kit.kickWeight > 0.15) entry.kick = Math.max(entry.kick||0, 0.60 * densityScale);
+        if(kit.snareWeight > 0.15) entry.snare = Math.max(entry.snare||0, 0.55 * densityScale);
+      }
+      if(!isLast && Math.random() < fillSyncProb){
+        entry.extra.push({ offset:0.5, tom: entry.tom*0.85, tomVel: entry.tomVel*0.65 });
+      }
+      if(Math.random() < fillRollProb){
+        entry.extra.push({ offset:0.5, kick: 0.40 * densityScale });
+      }
+      plan[step] = entry;
+    }
+    return plan;
+  }
+
+  /* ============================================================
+     DRUM INTERPRETER
+     Reads the synth's own per-step "character" (the same 0..1 value
+     that decides whether a synth hit leans kick/bass/snare) and
+     decides what the drums should do about it. The style slider
+     blends smoothly between five anchor "interpretations" — from
+     barely shadowing the synth, to a steady pulse, to a backbeat,
+     to a syncopated break, to a dense glitchy take — so turning the
+     knob morphs the beat in real time rather than just its density.
+     ============================================================ */
+  // Used when Lock to Synth is on: every synth hit gets a guaranteed
+  // matching drum hit (kick on dark, snare on bright), nothing extra,
+  // nothing probabilistic — drums become a tight shadow of the synth.
+  const LOCKED_STYLE = { kickFollow:1, kickOnDownbeat:0, snareFollow:1, snareOnBackbeat:0, ghostSnare:0, hatDensity:0, hatOpenProb:0, kickRoll:0 };
+
+  const STYLE_ANCHORS = [
+    // Shadow: just doubles the synth's own dark/kick-like hits.
+    { kickFollow:0.95, kickOnDownbeat:0.00, snareFollow:0.00, snareOnBackbeat:0.00, ghostSnare:0.00, hatDensity:0.00, hatOpenProb:0.00, kickRoll:0.00 },
+    // Sparse: hat just starting to appear, the odd kick reinforcement.
+    { kickFollow:0.92, kickOnDownbeat:0.05, snareFollow:0.20, snareOnBackbeat:0.00, ghostSnare:0.01, hatDensity:0.25, hatOpenProb:0.02, kickRoll:0.00 },
+    // Pulse: adds a steady hat and lets brighter synth hits become snare.
+    { kickFollow:0.90, kickOnDownbeat:0.15, snareFollow:0.50, snareOnBackbeat:0.00, ghostSnare:0.03, hatDensity:0.55, hatOpenProb:0.05, kickRoll:0.00 },
+    // Locked Step: rigid, metronomic kick every downbeat, no swing, hats regular.
+    { kickFollow:0.50, kickOnDownbeat:0.95, snareFollow:0.20, snareOnBackbeat:0.00, ghostSnare:0.00, hatDensity:0.80, hatOpenProb:0.00, kickRoll:0.00 },
+    // Skip: snare starts landing off the backbeat, ghost notes creep in.
+    { kickFollow:0.75, kickOnDownbeat:0.30, snareFollow:0.45, snareOnBackbeat:0.30, ghostSnare:0.10, hatDensity:0.65, hatOpenProb:0.06, kickRoll:0.01 },
+    // Backbeat: a real drum-machine groove — downbeat kick, backbeat snare.
+    { kickFollow:0.60, kickOnDownbeat:0.60, snareFollow:0.40, snareOnBackbeat:0.75, ghostSnare:0.06, hatDensity:0.75, hatOpenProb:0.08, kickRoll:0.03 },
+    // Half-Time: kick and snare spaced out, everything breathes more.
+    { kickFollow:0.35, kickOnDownbeat:0.70, snareFollow:0.25, snareOnBackbeat:0.85, ghostSnare:0.08, hatDensity:0.50, hatOpenProb:0.15, kickRoll:0.00 },
+    // Push: more syncopation and anticipation, downbeat kick loosens up.
+    { kickFollow:0.55, kickOnDownbeat:0.45, snareFollow:0.38, snareOnBackbeat:0.60, ghostSnare:0.14, hatDensity:0.80, hatOpenProb:0.12, kickRoll:0.07 },
+    // Osees: pounding double-time kick energy, hard backbeat snare,
+    // relentless closed hats, frequent kick rolls — aggressive and driving.
+    { kickFollow:0.80, kickOnDownbeat:0.88, snareFollow:0.60, snareOnBackbeat:0.90, ghostSnare:0.22, hatDensity:0.95, hatOpenProb:0.05, kickRoll:0.30 },
+    // Breaks: syncopated, more ghost notes and open hats, looser follow.
+    { kickFollow:0.50, kickOnDownbeat:0.35, snareFollow:0.35, snareOnBackbeat:0.50, ghostSnare:0.22, hatDensity:0.85, hatOpenProb:0.18, kickRoll:0.12 },
+    // IDM: irregular, skittering, drums almost detached from synth entirely.
+    { kickFollow:0.30, kickOnDownbeat:0.40, snareFollow:0.30, snareOnBackbeat:0.35, ghostSnare:0.35, hatDensity:0.90, hatOpenProb:0.25, kickRoll:0.20 },
+    // Chaos: dense and glitchy, drums asserting themselves over the synth.
+    { kickFollow:0.40, kickOnDownbeat:0.50, snareFollow:0.55, snareOnBackbeat:0.40, ghostSnare:0.40, hatDensity:0.95, hatOpenProb:0.30, kickRoll:0.28 },
+    // Frenzy: maximum density, everything firing at once, walls of percussion.
+    { kickFollow:0.65, kickOnDownbeat:0.80, snareFollow:0.70, snareOnBackbeat:0.70, ghostSnare:0.55, hatDensity:1.00, hatOpenProb:0.40, kickRoll:0.45 }
+  ];
+
+  function lerp(a,b,f){ return a+(b-a)*f; }
+  function interpAnchors(anchors, t){
+    const n = anchors.length-1;
+    const pos = clamp01(t)*n;
+    const i0 = Math.min(n-1, Math.floor(pos));
+    const i1 = i0+1;
+    const f = pos-i0;
+    const A = anchors[i0], B = anchors[i1];
+    const out = {};
+    Object.keys(A).forEach(k=>{ out[k] = lerp(A[k], B[k], f); });
+    return out;
+  }
+  function getStyleParams(t){ return interpAnchors(STYLE_ANCHORS, t); }
+
+  function deriveDrumHit(step, sd, sp){
+    const aChar = sd.aFire ? sd.aCharacter : null;
+    const bChar = sd.bFire ? sd.bCharacter : null;
+    let synthChar = null;
+    if(aChar!==null && bChar!==null) synthChar = Math.min(aChar, bChar);
+    else if(aChar!==null) synthChar = aChar;
+    else if(bChar!==null) synthChar = bChar;
+
+    const synthFired = synthChar !== null;
+    const isDownbeat = (step % 4 === 0);
+    const isBackbeatStep = (step % 8 === 4);
+
+    let kick=false, snare=false, hatClosed=false, hatOpen=false, roll=false;
+    let kickVel=0.8, snareVel=0.8, hatVel=0.5;
+
+    if(synthFired && synthChar < 0.45 && Math.random() < sp.kickFollow){
+      kick = true; kickVel = 0.72 + 0.28*(1-synthChar);
+    }
+    if(isDownbeat && Math.random() < sp.kickOnDownbeat){
+      kick = true; kickVel = Math.max(kickVel, 0.85);
+    }
+
+    if(synthFired && synthChar >= 0.5 && Math.random() < sp.snareFollow){
+      snare = true; snareVel = 0.65 + 0.3*synthChar;
+    }
+    if(isBackbeatStep && Math.random() < sp.snareOnBackbeat){
+      snare = true; snareVel = Math.max(snareVel, 0.85);
+    }
+    if(!snare && Math.random() < sp.ghostSnare){
+      snare = true; snareVel = 0.22 + Math.random()*0.18;
+    }
+
+    if(Math.random() < sp.hatDensity){
+      if(Math.random() < sp.hatOpenProb) hatOpen = true;
+      else hatClosed = true;
+      hatVel = 0.32 + Math.random()*0.25;
+    }
+
+    if(kick && Math.random() < sp.kickRoll) roll = true;
+
+    return {kick, snare, hatClosed, hatOpen, roll, kickVel, snareVel, hatVel};
+  }
+
+  function initAudioGraph(){
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    // GAIN STAGING OVERVIEW
+    // synthDuck (synth bus) → master mix → waveshaper → limiter → destination
+    // drumBus → drumShaper → drumComp → master mix
+    // Target: master mix peaks around -6dBFS so waveshaper gets gentle saturation,
+    // not hard clipping. masterGain trims final output to safe headroom.
+
+    master = ctx.createGain(); master.gain.value=0.70; // mix bus, pulled back so waveshaper isn't overdriven
+
+    synthDuck = ctx.createGain(); synthDuck.gain.value=1.0; synthDuck.connect(master);
+
+    // Tape warmth on master — curve is gentler (1.4 vs old 2.2) since we're
+    // no longer relying on it for character that belongs in individual buses.
+    waveshaper = ctx.createWaveShaper();
+    waveshaper.curve = makeTapeCurve(1.4);
+    waveshaper.oversample = '4x';
+
+    // Master bus compressor: glue, not limiting. Gentle ratio, slow attack
+    // to let transients through, medium release for natural pumping.
+    compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 14;
+    compressor.ratio.value = 2.5;
+    compressor.attack.value = 0.012;
+    compressor.release.value = 0.28;
+
+    hiShelf = ctx.createBiquadFilter();
+    hiShelf.type = 'highshelf';
+    hiShelf.frequency.value = 3200;
+    hiShelf.gain.value = -(HF_TAME_FIXED*14); // slightly less aggressive than before
+
+    // True limiter at the very end — brickwall ceiling so nothing can clip
+    // the destination regardless of what the performance generates.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -1.5;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.05;
+
+    masterGain = ctx.createGain(); masterGain.gain.value = 0.88;
+
+    master.connect(waveshaper).connect(compressor).connect(hiShelf).connect(limiter).connect(masterGain).connect(ctx.destination);
+
+    voiceA = createVoice(0.72, -0.06); // pulled back slightly from 0.95
+    voiceB = createVoice(0.42, 0.18);  // pulled back slightly from 0.55
+    voiceC = createVoice(0.55, 0.28);  // third synth, slightly wider pan
+    drums = createDrumEngine();
+
+    // Gated reverb on drums: drum bus → gateRevSend → convolver → gateRevWet → master
+    gateRevSend = ctx.createGain(); gateRevSend.gain.value = 0;
+    gateRevConv = ctx.createConvolver();
+    gateRevConv.buffer = makeGatedReverbIR();
+    gateRevWet  = ctx.createGain(); gateRevWet.gain.value = 0.85;
+    drums.bus.connect(gateRevSend);
+    gateRevSend.connect(gateRevConv);
+    gateRevConv.connect(gateRevWet);
+    gateRevWet.connect(master);
+
+    // Tempo delay for Synth B: quarter-note delay with feedback.
+    // voiceC dry signal continues to synthDuck unchanged.
+    // voiceC also feeds → delayCWet → delayCNode → synthDuck,
+    // with an internal feedback loop. delayCWet.gain = 0 when off.
+    delayCWet = ctx.createGain(); delayCWet.gain.value = 0;
+    delayCNode = ctx.createDelay(4.0);
+    delayCNode.delayTime.value = 60/bpm/2;
+    delayCFeedback = ctx.createGain(); delayCFeedback.gain.value = 0.42;
+    voiceC.panner.connect(delayCWet);
+    delayCWet.connect(delayCNode);
+    delayCNode.connect(delayCFeedback);
+    delayCFeedback.connect(delayCNode);
+    delayCNode.connect(synthDuck);
+  }
+
+  // attack -> brief settle -> optional sustain hold -> quick release.
+  // At bleed=0 the sustain level is ~0, so this collapses to the old
+  // short percussive decay. At bleed=1 the note holds audibly almost
+  // all the way to the next onset, then releases just before it.
+  function envFull(g, t0, attack, settle, sustainLevel, holdEnd, release, peak){
+    const safePeak = Math.max(peak, 0.0006);
+    const safeSustain = Math.max(sustainLevel, 0.0001);
+    // Quick declick fade: whatever this gain is currently doing (e.g. still
+    // mid-sustain from a previous note when shuffle fires a new one early)
+    // gets ramped to silence over a few ms instead of jump-cut, which is
+    // what was causing the clipping/popping when holding shuffle.
+    const fadeOut = 0.006;
+    const cur = Math.max(g.gain.value, 0.0001);
+    g.gain.cancelScheduledValues(t0);
+    g.gain.setValueAtTime(cur, t0);
+    g.gain.linearRampToValueAtTime(0.0001, t0+fadeOut);
+    const start = t0+fadeOut;
+    const sustainStart = start + attack + settle;
+    g.gain.linearRampToValueAtTime(safePeak, start+attack);
+    g.gain.exponentialRampToValueAtTime(safeSustain, sustainStart);
+    // holdEnd/release were computed by the caller using un-shifted timing
+    // (it doesn't know about the fadeOut offset above). Clamp here so every
+    // remaining scheduled time is guaranteed strictly after sustainStart —
+    // otherwise a small gap could make the final ramp's time land at or
+    // before a previous event, which throws and silently kills the
+    // scheduler, leaving a note stuck sustaining forever.
+    const safeHoldEnd = Math.max(holdEnd, sustainStart + 0.002);
+    if(safeHoldEnd > sustainStart) g.gain.setValueAtTime(safeSustain, safeHoldEnd);
+    const releaseEnd = Math.max(safeHoldEnd + release, sustainStart + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, releaseEnd);
+    g.gain.setValueAtTime(0, releaseEnd + 0.002);
+  }
+
+  // live, continuous macro morph — heard sweeping even between hits
+  function applyLiveMacro(){
+    if(!ctx) return;
+    const t = ctx.currentTime;
+    const cutoff = 110 * Math.pow(75, xy.x);
+    const Q = 0.6 + xy.y*6.0;
+    const driveAmt = 1 + xy.y*2.1;
+    [voiceA, voiceB].forEach(v=>{
+      v.filter.frequency.setTargetAtTime(cutoff, t, 0.045);
+      v.filter.Q.setTargetAtTime(Q, t, 0.06);
+      v.drive.gain.setTargetAtTime(driveAmt, t, 0.06);
+    });
+    // Voice C gets inverted XY: when main synth closes (dark/clean),
+    // C opens (bright/resonant), and vice versa — complementary movement.
+    if(voiceC && synthCEnabled){
+      const cutoffC = 110 * Math.pow(75, 1-xy.x);
+      const QC = 0.6 + (1-xy.y)*6.0;
+      const driveC = 1 + (1-xy.y)*2.1;
+      voiceC.filter.frequency.setTargetAtTime(cutoffC, t, 0.045);
+      voiceC.filter.Q.setTargetAtTime(QC, t, 0.06);
+      voiceC.drive.gain.setTargetAtTime(driveC, t, 0.06);
+    }
+  }
+
+  function triggerHit(voice, time, pitchCharacter, freq, gainScale, gapSeconds){
+    const timbre = clamp01(pitchCharacter*0.32 + xy.x*0.68);
+    let wSine = clamp01(1 - timbre*2.2);
+    let wTri  = clamp01(1 - Math.abs(timbre-0.5)*2.4);
+    let wSaw  = clamp01((timbre-0.4)*2.2);
+    let wNoise= clamp01((timbre-0.5)*2) * (0.35 + 0.65*xy.y);
+    const total = Math.max(0.9, wSine+wTri+wSaw+wNoise*0.8);
+    wSine/=total; wTri/=total; wSaw/=total; wNoise/=total;
+
+    const vel = 0.85 + Math.random()*0.15;
+    const hfComp = 1 - HF_TAME_FIXED*0.55*timbre;
+    const peak = gainScale * vel * hfComp;
+
+    const attack = timbre>0.55 ? 0.0018 : 0.005;
+    const baseSettle = 0.045 + (1-timbre)*0.32;
+
+    // The note can never run past 95% of the time until this voice's
+    // next hit — guarantees no overlap at any bleed setting. Also capped
+    // to ~1 beat regardless of how far that next hit actually is, so a
+    // rarely-firing voice doesn't sustain through nearly the whole loop
+    // and read as a constant background drone/chord.
+    const stepDurApprox = (60/bpm)/4;
+    const rawGap = gapSeconds || 0.5;
+    const gap = Math.max(0.06, Math.min(rawGap, stepDurApprox*4));
+    const noteEnd = time + gap*0.95;
+    const release = 0.03 + bleedAmt*0.05;
+    const settle = Math.min(baseSettle, Math.max(0.012, (noteEnd-time-attack-release)*0.5));
+    const sustainStart = time+attack+settle;
+    const holdEnd = Math.max(sustainStart, noteEnd-release);
+    // sustainLevel ramps from silent (bleed=0, old percussive feel) up to
+    // nearly full peak (bleed=1) — this is what makes it feel held/continuous.
+    const sustainFrac = bleedAmt*bleedAmt*0.85; // eased so low/mid bleed stay punchy
+
+    const subFactor = timbre < 0.35 ? 0.5 : 1;
+    voice.oscSine.frequency.setValueAtTime(freq*subFactor, time);
+    voice.oscTri.frequency.setValueAtTime(freq, time);
+    voice.oscSaw.frequency.setValueAtTime(freq, time);
+
+    envFull(voice.gSine, time, attack, settle, peak*wSine*sustainFrac, holdEnd, release, peak*wSine);
+    envFull(voice.gTri,  time, attack, settle, peak*wTri*sustainFrac,  holdEnd, release, peak*wTri);
+    envFull(voice.gSaw,  time, attack, settle, peak*wSaw*sustainFrac*0.7, holdEnd, release*0.8, peak*wSaw);
+    envFull(voice.gNoise,time, Math.min(attack,0.002), settle*0.6, peak*wNoise*1.3*sustainFrac*0.4, holdEnd, release*0.6, peak*wNoise*1.3);
+
+    voice.noiseFilter.frequency.setTargetAtTime(700 + timbre*3200 + Math.random()*350, time, 0.04);
+
+    // snapshot the slow filter/resonance/drive sweep toward the *current* macro target too,
+    // so the hit lands inside whatever sweep is already in motion.
+    const cutoff = 110 * Math.pow(75, timbre);
+    voice.filter.frequency.setTargetAtTime(cutoff, time, 0.07);
+    voice.filter.Q.setTargetAtTime(0.6 + xy.y*6.0 + (Math.random()*0.4-0.2), time, 0.07);
+  }
+
+  // Voice C uses inverted XY — when the main synth's filter closes (X→0,
+  // dark), C's opens (bright), and when the main synth gets dirty (Y→1),
+  // C stays clean. Creates a complementary push/pull texture.
+  function triggerHitC(voice, time, pitchCharacter, freq, gainScale, gapSeconds){
+    const xyXi = 1 - xy.x;
+    const xyYi = 1 - xy.y;
+    const timbre = clamp01(pitchCharacter*0.32 + xyXi*0.68);
+    let wSine = clamp01(1 - timbre*2.2);
+    let wTri  = clamp01(1 - Math.abs(timbre-0.5)*2.4);
+    let wSaw  = clamp01((timbre-0.4)*2.2);
+    let wNoise= clamp01((timbre-0.5)*2) * (0.35 + 0.65*xyYi);
+    const total = Math.max(0.9, wSine+wTri+wSaw+wNoise*0.8);
+    wSine/=total; wTri/=total; wSaw/=total; wNoise/=total;
+
+    const vel = 0.85 + Math.random()*0.15;
+    const hfComp = 1 - HF_TAME_FIXED*0.55*timbre;
+    const peak = gainScale * vel * hfComp;
+
+    const attack = timbre>0.55 ? 0.0018 : 0.005;
+    const baseSettle = 0.045 + (1-timbre)*0.32;
+    const stepDurApprox = (60/bpm)/4;
+    const rawGap = gapSeconds || 0.5;
+    const gap = Math.max(0.06, Math.min(rawGap, stepDurApprox*4));
+    const noteEnd = time + gap*0.95;
+    const release = 0.03 + bleedAmtC*0.05;
+    const settle = Math.min(baseSettle, Math.max(0.012, (noteEnd-time-attack-release)*0.5));
+    const sustainStart = time+attack+settle;
+    const holdEnd = Math.max(sustainStart, noteEnd-release);
+    const sustainFrac = bleedAmtC*bleedAmtC*0.85;
+
+    const subFactor = timbre < 0.35 ? 0.5 : 1;
+    const glideDur = Math.max(0.001, glideTimeC);
+    // Portamento: ramp from the last played frequency to the new one.
+    // All three oscillators glide together so the waveform blend stays coherent.
+    voice.oscSine.frequency.cancelScheduledValues(time);
+    voice.oscSine.frequency.setValueAtTime(lastFreqC*subFactor, time);
+    voice.oscSine.frequency.exponentialRampToValueAtTime(Math.max(0.001, freq*subFactor), time+glideDur);
+    voice.oscTri.frequency.cancelScheduledValues(time);
+    voice.oscTri.frequency.setValueAtTime(Math.max(0.001, lastFreqC), time);
+    voice.oscTri.frequency.exponentialRampToValueAtTime(Math.max(0.001, freq), time+glideDur);
+    voice.oscSaw.frequency.cancelScheduledValues(time);
+    voice.oscSaw.frequency.setValueAtTime(Math.max(0.001, lastFreqC), time);
+    voice.oscSaw.frequency.exponentialRampToValueAtTime(Math.max(0.001, freq), time+glideDur);
+    lastFreqC = freq;
+
+    envFull(voice.gSine, time, attack, settle, peak*wSine*sustainFrac, holdEnd, release, peak*wSine);
+    envFull(voice.gTri,  time, attack, settle, peak*wTri*sustainFrac,  holdEnd, release, peak*wTri);
+    envFull(voice.gSaw,  time, attack, settle, peak*wSaw*sustainFrac*0.7, holdEnd, release*0.8, peak*wSaw);
+    envFull(voice.gNoise,time, Math.min(attack,0.002), settle*0.6, peak*wNoise*1.3*sustainFrac*0.4, holdEnd, release*0.6, peak*wNoise*1.3);
+
+    voice.noiseFilter.frequency.setTargetAtTime(700 + timbre*3200 + Math.random()*350, time, 0.04);
+    const cutoffC = 110 * Math.pow(75, xyXi);
+    voice.filter.frequency.setTargetAtTime(cutoffC, time, 0.07);
+    voice.filter.Q.setTargetAtTime(0.6 + xyYi*6.0 + (Math.random()*0.4-0.2), time, 0.07);
+  }
+
+
+  /* ============================================================
+     PATTERN / SEQUENCE
+     The 16 steps are baked into a fixed sequence (stepData) that
+     repeats identically every loop. Holding the shuffle button
+     regenerates that fixed sequence continuously; releasing it
+     freezes whatever sequence is currently active.
+     ============================================================ */
+  let stepData = Array.from({length:16}, ()=>({aFire:false,bFire:false}));
+
+  function shapedProb(i, density){
+    const base = (i%4===0) ? 0.82 : (i%2===0 ? 0.42 : 0.18);
+    return clamp01(base*density + (Math.random()*0.5-0.2));
+  }
+
+  function pickOctaveAndDegree(character, baseOctave){
+    let degreeIndex, octave;
+    if(character < 0.33){ degreeIndex = 0; octave = baseOctave - 1; }
+    else if(character < 0.66){ degreeIndex = Math.floor(Math.random()*scaleArr.length); octave = baseOctave; }
+    else {
+      degreeIndex = Math.floor(Math.random()*scaleArr.length) + (Math.random()<0.3 ? scaleArr.length : 0);
+      octave = baseOctave;
+    }
+    return {degreeIndex, octave};
+  }
+
+  // Simulates one full 16-step pass once, baking concrete fired/note
+  // decisions into stepData so the loop repeats identically until
+  // generateSequence() is called again.
+  function generateSequence(){
+    const densA = 0.55 + Math.random()*0.45;
+    const densB = 0.35 + Math.random()*0.45;
+    const probA = Array.from({length:16}, (_,i)=>shapedProb(i, densA));
+    const probB = Array.from({length:16}, (_,i)=>clamp01(shapedProb((i+2)%16, densB)*0.9));
+    const biasA = Math.random();
+    const biasB = Math.random();
+    pattern.swing = Math.random()*0.045;
+
+    const fresh = new Array(16);
+    for(let step=0; step<16; step++){
+      const sd = {aFire:false, bFire:false};
+
+      if(Math.random() < probA[step]){
+        const character = clamp01(Math.random()*0.55 + biasA*0.45);
+        const {degreeIndex, octave} = pickOctaveAndDegree(character, 3);
+        sd.aFire = true;
+        sd.aCharacter = character;
+        sd.aFreq = degreeToFreq(degreeIndex, octave);
+        lastDegA = degreeIndex; lastOctA = octave;
+      }
+
+      if(Math.random() < probB[step]){
+        const character = clamp01(Math.random()*0.6 + biasB*0.4);
+        const interval = HARMONIC_OFFSETS[Math.floor(Math.random()*HARMONIC_OFFSETS.length)];
+        sd.bFire = true;
+        sd.bCharacter = character;
+        sd.bFreq = degreeToFreq(lastDegA + interval, lastOctA);
+      }
+
+      fresh[step] = sd;
+    }
+
+    computeGaps(fresh, 'aFire', 'aGap');
+    computeGaps(fresh, 'bFire', 'bGap');
+    stepData = fresh;
+  }
+
+  // For each fired step of a voice, find the time (in seconds) until that
+  // voice's next fired step, wrapping around the loop. A voice with only
+  // one hit gets the full loop length as its gap.
+  function computeGaps(fresh, fireKey, gapKey){
+    const idxs = [];
+    fresh.forEach((sd,i)=>{ if(sd[fireKey]) idxs.push(i); });
+    if(idxs.length===0) return;
+    const stepDur = (60/bpm)/4;
+    for(let k=0;k<idxs.length;k++){
+      const cur = idxs[k];
+      const nxt = idxs[(k+1)%idxs.length];
+      let gapSteps = nxt - cur;
+      if(gapSteps<=0) gapSteps += 16;
+      fresh[cur][gapKey] = gapSteps*stepDur;
+    }
+  }
+
+  // Re-rolls a single step's fire/note decision in place, then refreshes
+  // gaps across the whole loop so spacing stays consistent. Used to shuffle
+  // notes live, one step at a time, as the playhead reaches them.
+  function regenerateStep(step){
+    const densA = 0.55 + Math.random()*0.45;
+    const densB = 0.35 + Math.random()*0.45;
+    const biasA = Math.random();
+    const biasB = Math.random();
+    const sd = {aFire:false, bFire:false};
+
+    if(Math.random() < shapedProb(step, densA)){
+      const character = clamp01(Math.random()*0.55 + biasA*0.45);
+      const {degreeIndex, octave} = pickOctaveAndDegree(character, 3);
+      sd.aFire = true;
+      sd.aCharacter = character;
+      sd.aFreq = degreeToFreq(degreeIndex, octave);
+      lastDegA = degreeIndex; lastOctA = octave;
+    }
+
+    if(Math.random() < clamp01(shapedProb((step+2)%16, densB)*0.9)){
+      const character = clamp01(Math.random()*0.6 + biasB*0.4);
+      const interval = HARMONIC_OFFSETS[Math.floor(Math.random()*HARMONIC_OFFSETS.length)];
+      sd.bFire = true;
+      sd.bCharacter = character;
+      sd.bFreq = degreeToFreq(lastDegA + interval, lastOctA);
+    }
+
+    stepData[step] = sd;
+    computeGaps(stepData, 'aFire', 'aGap');
+    computeGaps(stepData, 'bFire', 'bGap');
+  }
+
+  /* ============================================================
+     SCHEDULER  (classic lookahead pattern)
+     ============================================================ */
+  function generateSequenceC(){
+    const densC = 0.4 + Math.random()*0.45;
+    const biasC = Math.random();
+    const swing = pattern.swing;
+    const N = scaleArr.length;
+    const fresh = new Array(16);
+    for(let step=0; step<16; step++){
+      const baseC = (step%4===0) ? 0.65 : (step%2===0 ? 0.30 : 0.15);
+      const probC = Math.max(0, Math.min(1, baseC*densC + (Math.random()*0.4-0.2)));
+      const sd = {aFire:false};
+      if(Math.random() < probC){
+        const character = Math.max(0, Math.min(1, Math.random()*0.6 + biasC*0.4));
+        const degreeIndex = Math.floor(Math.random()*N);
+        const octave = character < 0.4 ? 3 : 4;
+        sd.aFire = true;
+        sd.aCharacter = character;
+        sd.aFreq = degreeToFreq(degreeIndex, octave);
+        sd.aGap = 0.5;
+      }
+      fresh[step] = sd;
+    }
+    // compute gaps
+    const idxs = fresh.map((sd,i)=>sd.aFire?i:-1).filter(i=>i>=0);
+    if(idxs.length > 0){
+      const stepDur = (60/bpm)/4;
+      idxs.forEach((cur,k)=>{
+        const nxt = idxs[(k+1)%idxs.length];
+        let g = nxt - cur; if(g<=0) g+=16;
+        fresh[cur].aGap = g*stepDur;
+      });
+    }
+    stepDataC = fresh;
+    lastDegC = 0; lastOctC = 3;
+  }
+
+  function regenerateStepC(step){
+    const densC = 0.4 + Math.random()*0.45;
+    const biasC = Math.random();
+    const N = scaleArr.length;
+    const baseC = (step%4===0) ? 0.65 : (step%2===0 ? 0.30 : 0.15);
+    const probC = Math.max(0, Math.min(1, baseC*densC + (Math.random()*0.4-0.2)));
+    const sd = {aFire:false};
+    if(Math.random() < probC){
+      const character = Math.max(0, Math.min(1, Math.random()*0.6 + biasC*0.4));
+      const degreeIndex = Math.floor(Math.random()*N);
+      const octave = character < 0.4 ? 3 : 4;
+      sd.aFire = true;
+      sd.aCharacter = character;
+      sd.aFreq = degreeToFreq(degreeIndex, octave);
+      sd.aGap = 0.5;
+    }
+    stepDataC[step] = sd;
+    // recompute gaps for C
+    const idxs = stepDataC.map((s,i)=>s.aFire?i:-1).filter(i=>i>=0);
+    if(idxs.length > 0){
+      const stepDur = (60/bpm)/4;
+      idxs.forEach((cur,k)=>{
+        const nxt = idxs[(k+1)%idxs.length];
+        let g = nxt - cur; if(g<=0) g+=16;
+        stepDataC[cur].aGap = g*stepDur;
+      });
+    }
+  }
+
+  let shuffling = false;
+  function scheduleStep(step, time){
+    if(shuffling) regenerateStep(step);
+    if(shufflingC) regenerateStepC(step);
+    const stepDur = (60/bpm)/4;
+    const swungTime = (step%2===1) ? time + pattern.swing*stepDur : time;
+    const useResolve = (resolvedStepData && resolveEnabled && (
+      (juggleEnabled && inResolutionJuggle) ||
+      (!juggleEnabled && loopCounter % 4 === 3)
+    ));
+    const sd = useResolve ? resolvedStepData[step] : stepData[step];
+    let fired = 0;
+
+    if(sd.aFire){
+      triggerHit(voiceA, swungTime, sd.aCharacter, sd.aFreq, 0.9, sd.aGap);
+      fired |= 1;
+    }
+    if(sd.bFire){
+      triggerHit(voiceB, swungTime, sd.bCharacter, sd.bFreq, 0.55, sd.bGap);
+      fired |= 2;
+    }
+
+    // Voice C — independent sequence, inverted XY, harmonically in scale
+    if(synthCEnabled){
+      const sdC = useResolve && resolvedStepDataC ? resolvedStepDataC[step] : stepDataC[step];
+      if(draggingC) xyAutoC[step] = {x: xy.x, y: xy.y};
+      if(sdC && sdC.aFire){
+        triggerHitC(voiceC, swungTime, sdC.aCharacter, sdC.aFreq, 0.48, sdC.aGap);
+      }
+    }
+
+    if(drumMuted) muteAutomation[step] = true;
+    const stepMuted = drumMuted || muteAutomation[step];
+    mutedFlash[step] = stepMuted;
+
+    if(gateRevActive) gateRevAutomation[step] = true;
+    const stepGateRev = gateRevActive || gateRevAutomation[step];
+    gateRevFlash[step] = stepGateRev;
+    if(gateRevSend){
+      gateRevSend.gain.setTargetAtTime(stepGateRev ? 1.0 : 0, swungTime, 0.005);
+    }
+    if(dragging) xyAutomation[step] = {x: xy.x, y: xy.y};
+    if(styleDragging) styleAutomation[step] = drumStyle;
+    if(kitsDragging) kitsAutomation[step] = drumPercMix;
+
+    if(!stepMuted){
+      const fillEntry = (useResolve && breakdownPlan) ? breakdownPlan[step] : null;
+      if(fillEntry){
+        triggerTom(swungTime, fillEntry.tom, fillEntry.tomVel);
+        if(fillEntry.kick !== undefined) triggerKick(swungTime, fillEntry.kick, true);
+        if(fillEntry.snare !== undefined) triggerSnare(swungTime, fillEntry.snare);
+        if(fillEntry.hat !== undefined) triggerHat(swungTime, fillEntry.hat, false);
+        fillEntry.extra.forEach(ex=>{
+          const t2 = swungTime + stepDur*ex.offset;
+          if(ex.tom !== undefined) triggerTom(t2, ex.tom, ex.tomVel!==undefined ? ex.tomVel : 0.6);
+          if(ex.kick !== undefined) triggerKick(t2, ex.kick, true);
+        });
+      } else {
+        const sp = drumSynthLock ? LOCKED_STYLE : getStyleParams(drumStyle);
+        const d = deriveDrumHit(step, sd, sp);
+        if(d.kick) triggerKick(swungTime, d.kickVel);
+        if(d.roll) triggerKick(swungTime + stepDur*0.5, d.kickVel*0.65);
+        if(d.snare) triggerSnare(swungTime, d.snareVel);
+        if(d.hatClosed) triggerHat(swungTime, d.hatVel, false);
+        if(d.hatOpen) triggerHat(swungTime, d.hatVel, true);
+      }
+    }
+
+    firedFlash[step] = fired;
+  }
+
+  // Builds a "cadence" pass over the current fixed sequence: same rhythm
+  // skeleton (which steps fire), but pitches pulled toward consonant scale
+  // degrees (root/3rd-ish/5th-ish), and the loop's final note forced to a
+  // clear, low, dark-toned root landing — gives periodic resolution a
+  // song structure can hang on, rather than the pattern drifting forever.
+  function buildResolvedVariant(){
+    const N = scaleArr.length;
+    const safeDegrees = [0, Math.min(2,N-1), Math.min(4,N-1)];
+    const fresh = stepData.map(sd => Object.assign({}, sd));
+    let lastFired = -1;
+    for(let i=0;i<16;i++){
+      if(fresh[i].aFire){
+        lastFired = i;
+        const character = fresh[i].aCharacter;
+        const baseOct = character<0.33 ? 2 : (character<0.66 ? 3 : 4);
+        const deg = safeDegrees[Math.floor(Math.random()*safeDegrees.length)];
+        fresh[i].aFreq = degreeToFreq(deg, baseOct);
+      }
+      if(fresh[i].bFire){
+        fresh[i].bFreq = degreeToFreq(safeDegrees[safeDegrees.length-1], 3);
+      }
+    }
+    if(lastFired >= 0){
+      fresh[lastFired].aCharacter = 0.15;
+      fresh[lastFired].aFreq = degreeToFreq(0, 2);
+      fresh[lastFired].bFire = false;
+    }
+    return fresh;
+  }
+
+  function buildResolvedVariantC(){
+    const N = scaleArr.length;
+    const safeDegrees = [0, Math.min(2,N-1), Math.min(4,N-1)];
+    const fresh = stepDataC.map(sd => Object.assign({}, sd));
+    let lastFired = -1;
+    for(let i=0;i<16;i++){
+      if(fresh[i].aFire){
+        lastFired = i;
+        const character = fresh[i].aCharacter;
+        const baseOct = character<0.4 ? 3 : 4;
+        const deg = safeDegrees[Math.floor(Math.random()*safeDegrees.length)];
+        fresh[i].aFreq = degreeToFreq(deg, baseOct);
+      }
+    }
+    // Final note of C resolves to the 5th (a consonant landing complementary
+    // to the main synth's root), one octave higher.
+    if(lastFired >= 0){
+      fresh[lastFired].aCharacter = 0.65;
+      fresh[lastFired].aFreq = degreeToFreq(Math.min(4, N-1), 4);
+    }
+    return fresh;
+  }
+
+  function updateLoopReadout(){
+    const el = document.getElementById('roLoop');
+    if(!el) return;
+    if(!resolveEnabled && !juggleEnabled){ el.style.display = 'none'; return; }
+    el.style.display = '';
+    if(juggleEnabled){
+      if(inResolutionJuggle){
+        el.textContent = 'RESOLVING ◆'; el.style.color = 'var(--ember)';
+      } else {
+        const pos = (juggleCycleCount % 4) + 1;
+        el.textContent = 'CYCLE ' + pos + '/4'; el.style.color = 'var(--teal)';
+      }
+      return;
+    }
+    const pos = (loopCounter % 4) + 1;
+    if(pos === 4){
+      el.textContent = 'RESOLVING ◆';
+      el.style.color = 'var(--ember)';
+    } else {
+      el.textContent = 'LOOP ' + pos + '/4';
+      el.style.color = 'var(--teal)';
+    }
+  }
+
+  function buildJugglePlan(total){
+    const plan = [];
+    let remaining = total;
+    while(remaining > 0){
+      const maxChunk = Math.min(remaining, Math.max(1, Math.floor(total/2)));
+      const chunk = 1 + Math.floor(Math.random() * maxChunk);
+      plan.push(Math.min(chunk, remaining));
+      remaining -= plan[plan.length-1];
+    }
+    return plan;
+  }
+
+  // Resolution juggle: same total but biased toward fewer, larger segments
+  // so the resolve feels calmer and more settled than the normal juggle.
+  function buildResolutionJugglePlan(total){
+    const plan = [];
+    let remaining = total;
+    while(remaining > 0){
+      const minChunk = Math.max(1, Math.floor(total/4));
+      const maxChunk = Math.min(remaining, Math.ceil(total/2));
+      const chunk = minChunk + Math.floor(Math.random() * Math.max(1, maxChunk-minChunk+1));
+      plan.push(Math.min(chunk, remaining));
+      remaining -= plan[plan.length-1];
+    }
+    return plan;
+  }
+
+  function nextNote(){
+    const secPerBeat = 60.0/bpm;
+    nextNoteTime += 0.25*secPerBeat;
+
+    let wrapped = false;
+    let fullCycleComplete = false;
+
+    if(juggleEnabled && jugglePlan.length > 0){
+      juggleStepPos++;
+      const activePlan = inResolutionJuggle ? resolutionJugglePlan : jugglePlan;
+      const segLen = activePlan[juggleIndex];
+      if(juggleStepPos >= segLen){
+        juggleStepPos = 0;
+        juggleIndex++;
+        currentStep = 0;
+        wrapped = true;
+        // Check if the full plan has cycled
+        if(juggleIndex >= activePlan.length){
+          juggleIndex = 0;
+          fullCycleComplete = true;
+          if(inResolutionJuggle){
+            inResolutionJuggle = false; // return to normal juggle after one resolve cycle
+          } else {
+            juggleCycleCount++;
+            if(resolveEnabled && juggleCycleCount % 4 === 3){
+              // On every 4th full cycle, switch to the resolution juggle plan
+              inResolutionJuggle = true;
+              resolutionJugglePlan = buildResolutionJugglePlan(juggleMasterCount);
+              resolvedStepData = buildResolvedVariant();
+              resolvedStepDataC = buildResolvedVariantC();
+              breakdownPlan = buildBreakdownPlan();
+            }
+          }
+        }
+      } else {
+        currentStep++;
+      }
+    } else {
+      currentStep = (currentStep+1) % stepCount;
+      if(currentStep === 0) wrapped = true;
+    }
+
+    const useJuggleResolve = juggleEnabled && inResolutionJuggle;
+    const useNormalResolve = !juggleEnabled && resolveEnabled && loopCounter % 4 === 3;
+
+    if(wrapped && !juggleEnabled){
+      loopCounter++;
+      if(useNormalResolve){
+        resolvedStepData = buildResolvedVariant();
+        resolvedStepDataC = buildResolvedVariantC();
+        breakdownPlan = buildBreakdownPlan();
+      }
+      updateLoopReadout();
+    } else if(!juggleEnabled && resolveEnabled && loopCounter % 4 === 3 && currentStep < 8){
+      const now = performance.now();
+      if(now - lastBreakdownRebuild > 60){
+        lastBreakdownRebuild = now;
+        breakdownPlan = buildBreakdownPlan();
+      }
+    }
+  }
+
+  function schedulerLoop(){
+    while(nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD){
+      scheduleStep(currentStep, nextNoteTime);
+      drawStepAt(currentStep);
+      nextNote();
+    }
+    schedulerTimer = setTimeout(schedulerLoop, LOOKAHEAD);
+  }
+
+  function startTransport(){
+    if(running) return;
+    running = true;
+    currentStep = 0;
+    nextNoteTime = ctx.currentTime + 0.06;
+    schedulerLoop();
+    document.getElementById('playBtn').textContent = '❙❙';
+    document.getElementById('playBtn').classList.add('active');
+    updateLoopReadout();
+  }
+  function stopTransport(){
+    running = false;
+    clearTimeout(schedulerTimer);
+    document.getElementById('playBtn').textContent = '▶';
+    document.getElementById('playBtn').classList.remove('active');
+  }
+
+  /* ============================================================
+     STEP LEDs
+     ============================================================ */
+  const stepRow = document.getElementById('stepRow');
+  const ledEls = [];
+  for(let i=0;i<16;i++){
+    const d = document.createElement('div');
+    d.className='stepled';
+    stepRow.appendChild(d);
+    ledEls.push(d);
+  }
+
+  const stepRowC = document.getElementById('stepRowC');
+  const ledElsC = [];
+  for(let i=0;i<16;i++){
+    const d = document.createElement('div');
+    d.className='stepled';
+    stepRowC.appendChild(d);
+    ledElsC.push(d);
+  }
+
+  let visualStep = 0;
+  let stepMarkPerf = performance.now();
+  let stepMarkIndex = 0;
+  function drawStepAt(step){
+    visualStep = step;
+    stepMarkPerf = performance.now();
+    stepMarkIndex = step;
+  }
+  function ledTick(){
+    ledEls.forEach((el,i)=>{
+      el.classList.remove('on','now');
+      if(i >= stepCount){ el.style.opacity='0.18'; return; }
+      el.style.opacity='';
+      if(i===visualStep) el.classList.add('now');
+      else if(firedFlash[i]) el.classList.add('on');
+    });
+    ledElsC.forEach((el,i)=>{
+      el.classList.remove('on','now');
+      if(i >= stepCount){ el.style.opacity='0.18'; el.style.background=''; el.style.boxShadow=''; return; }
+      el.style.opacity='';
+      if(i===visualStep) el.classList.add('now');
+      else if(synthCEnabled && stepDataC[i] && stepDataC[i].aFire){
+        el.style.background = 'var(--teal)';
+        el.style.boxShadow = '0 0 6px rgba(60,110,106,.9)';
+      } else {
+        el.style.background = '';
+        el.style.boxShadow = '';
+      }
+    });
+    const muteBtnEl = document.getElementById('drumMuteBtn');
+    if(muteBtnEl) muteBtnEl.classList.toggle('autoLit', !drumMuted && !!mutedFlash[visualStep]);
+    const gateRevBtnEl = document.getElementById('gateRevBtn');
+    if(gateRevBtnEl) gateRevBtnEl.classList.toggle('autoLit', !gateRevActive && !!gateRevFlash[visualStep]);
+    requestAnimationFrame(ledTick);
+  }
+  requestAnimationFrame(ledTick);
+
+  /* ============================================================
+     XY PAD
+     ============================================================ */
+  const canvas = document.getElementById('xyCanvas');
+  const cctx = canvas.getContext('2d');
+  let trail = [];
+
+  function resizeCanvas(){
+    const r = canvas.getBoundingClientRect();
+    canvas.width = r.width * devicePixelRatio;
+    canvas.height = r.height * devicePixelRatio;
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // Same idea as animateXYAutomation, but for a single scalar value
+  // (drumStyle / drumPercMix) instead of an {x,y} point. Also nudges the
+  // slider's own thumb position so you can see it move during playback.
+  function animateScalarAutomation(automation, setVal, sliderEl){
+    const curVal = automation[stepMarkIndex];
+    if(curVal === null) return;
+    const nextVal = automation[(stepMarkIndex+1)%16];
+    const stepDurMs = (60/bpm/4)*1000;
+    const frac = clamp01((performance.now()-stepMarkPerf)/stepDurMs);
+    const v = (nextVal===null) ? curVal : lerp(curVal, nextVal, frac);
+    setVal(v);
+    if(sliderEl) sliderEl.value = Math.round(v*100);
+  }
+  function animateStyleAutomation(){
+    animateScalarAutomation(styleAutomation, v=>{ drumStyle=v; }, document.getElementById('drumStyleSlider'));
+  }
+  function animateKitsAutomation(){
+    animateScalarAutomation(kitsAutomation, v=>{ drumPercMix=v; }, document.getElementById('percMixSlider'));
+  }
+
+  // Animates xy.x/xy.y from recorded automation when the pad isn't being
+  // touched: smoothly moves from this step's recorded point toward the
+  // next step's, over one step's duration. Spans with no recorded point
+  // are left alone — the pad just holds wherever it last was.
+  function animateXYAutomation(){
+    const curPt = xyAutomation[stepMarkIndex];
+    if(!curPt) return;
+    const nextPt = xyAutomation[(stepMarkIndex+1)%16];
+    const stepDurMs = (60/bpm/4)*1000;
+    const frac = clamp01((performance.now()-stepMarkPerf)/stepDurMs);
+    if(nextPt){
+      xy.x = lerp(curPt.x, nextPt.x, frac);
+      xy.y = lerp(curPt.y, nextPt.y, frac);
+    } else {
+      xy.x = curPt.x; xy.y = curPt.y;
+    }
+    applyLiveMacro();
+    trail.push({x:xy.x, y:1-xy.y});
+    if(trail.length>14) trail.shift();
+  }
+
+  function drawPad(){
+    if(!dragging) animateXYAutomation();
+    if(!styleDragging) animateStyleAutomation();
+    if(!kitsDragging) animateKitsAutomation();
+
+    const w = canvas.width, h = canvas.height;
+    cctx.clearRect(0,0,w,h);
+    cctx.fillStyle = '#0c0a09';
+    cctx.fillRect(0,0,w,h);
+
+    // pixel grid
+    const cell = Math.max(14, Math.floor(w/22));
+    cctx.strokeStyle = 'rgba(181,121,58,0.12)';
+    cctx.lineWidth = 1;
+    for(let gx=0; gx<w; gx+=cell){
+      cctx.beginPath(); cctx.moveTo(gx,0); cctx.lineTo(gx,h); cctx.stroke();
+    }
+    for(let gy=0; gy<h; gy+=cell){
+      cctx.beginPath(); cctx.moveTo(0,gy); cctx.lineTo(w,gy); cctx.stroke();
+    }
+
+    // sigil ring
+    cctx.strokeStyle = 'rgba(255,106,43,0.18)';
+    cctx.lineWidth = 2;
+    cctx.beginPath();
+    cctx.arc(w/2, h/2, Math.min(w,h)*0.36, 0, Math.PI*2);
+    cctx.stroke();
+
+    // trail
+    trail.forEach((p,i)=>{
+      const a = i/trail.length;
+      cctx.fillStyle = `rgba(255,106,43,${a*0.35})`;
+      const s = 4*devicePixelRatio*(0.4+a*0.8);
+      cctx.fillRect(p.x*w - s/2, p.y*h - s/2, s, s);
+    });
+
+    // cursor (pixel ember block, snapped to grid for crunch)
+    const cx = xy.x*w, cy=(1-xy.y)*h;
+    const snap = 6*devicePixelRatio;
+    const sx = Math.round(cx/snap)*snap, sy = Math.round(cy/snap)*snap;
+    cctx.fillStyle = '#ff6a2b';
+    cctx.shadowColor = '#ff6a2b';
+    cctx.shadowBlur = 18*devicePixelRatio;
+    cctx.fillRect(sx-snap, sy-snap, snap*2, snap*2);
+    cctx.shadowBlur = 0;
+    cctx.strokeStyle = '#1a0c04';
+    cctx.lineWidth = 2;
+    cctx.strokeRect(sx-snap, sy-snap, snap*2, snap*2);
+
+    requestAnimationFrame(drawPad);
+  }
+
+  function setXYFromEvent(e){
+    const r = canvas.getBoundingClientRect();
+    const clientX = (e.touches ? e.touches[0].clientX : e.clientX);
+    const clientY = (e.touches ? e.touches[0].clientY : e.clientY);
+    xy.x = clamp01((clientX - r.left)/r.width);
+    xy.y = clamp01(1 - (clientY - r.top)/r.height);
+    trail.push({x:xy.x, y:1-xy.y});
+    if(trail.length>14) trail.shift();
+    applyLiveMacro();
+  }
+
+  let dragging=false;
+  let draggingC=false;
+  canvas.addEventListener('pointerdown', e=>{ dragging=true; draggingC=true; setXYFromEvent(e); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e=>{ if(dragging) setXYFromEvent(e); });
+  canvas.addEventListener('pointerup', ()=>{ dragging=false; draggingC=false; });
+  canvas.addEventListener('pointercancel', ()=>{ dragging=false; draggingC=false; });
+
+  /* ============================================================
+     UI WIRING
+     ============================================================ */
+  document.getElementById('enterBtn').addEventListener('click', async ()=>{
+    rootIdx = parseInt(document.getElementById('keySelect').value || 0, 10);
+    scaleArr = SCALES[document.getElementById('scaleSelect').value];
+    bpm = parseInt(bpmSlider.value, 10);
+
+    initAudioGraph();
+    // iOS unlock: tiny silent buffer + resume, both inside the gesture
+    const buf = ctx.createBuffer(1,1,22050);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(0);
+    await ctx.resume();
+
+    generateSequence();
+    generateSequenceC();
+    applyLiveMacro();
+
+    document.getElementById('roKey').textContent = KEYS[rootIdx] + ' · ' + document.getElementById('scaleSelect').value;
+    document.getElementById('roBpm').textContent = bpm + ' BPM';
+
+    document.getElementById('init').classList.add('hide');
+    document.getElementById('app').classList.add('show');
+    setTimeout(()=>{ document.getElementById('init').style.display='none'; }, 500);
+
+    resizeCanvas();
+    requestAnimationFrame(drawPad);
+    startTransport();
+  });
+
+  document.getElementById('playBtn').addEventListener('click', ()=>{
+    if(running){ stopTransport(); ctx.suspend(); }
+    else { ctx.resume(); startTransport(); }
+  });
+
+  function startHold(){
+    shuffling = true;
+    document.getElementById('randBtn').classList.add('active');
+  }
+  function stopHold(){
+    shuffling = false;
+    document.getElementById('randBtn').classList.remove('active');
+  }
+  const randBtn = document.getElementById('randBtn');
+  randBtn.addEventListener('pointerdown', e=>{ e.preventDefault(); startHold(); });
+  randBtn.addEventListener('pointerup', stopHold);
+  randBtn.addEventListener('pointercancel', stopHold);
+  randBtn.addEventListener('pointerleave', stopHold);
+
+  document.getElementById('synthCBtn').addEventListener('click', e=>{
+    synthCEnabled = !synthCEnabled;
+    e.target.classList.toggle('active', synthCEnabled);
+  });
+  document.getElementById('delayCBtn').addEventListener('click', e=>{
+    delayCEnabled = !delayCEnabled;
+    e.target.classList.toggle('active', delayCEnabled);
+    if(delayCWet){
+      delayCNode.delayTime.setValueAtTime(60/bpm/2, ctx.currentTime);
+      delayCWet.gain.setTargetAtTime(delayCEnabled ? 0.55 : 0, ctx.currentTime, 0.05);
+    }
+  });
+  let holdIntervalC = null;
+  function startHoldC(){ if(holdIntervalC) return; shufflingC=true; document.getElementById('randBtnC').classList.add('active'); }
+  function stopHoldC(){ shufflingC=false; holdIntervalC=null; document.getElementById('randBtnC').classList.remove('active'); }
+  const randBtnC = document.getElementById('randBtnC');
+  randBtnC.addEventListener('pointerdown', e=>{ e.preventDefault(); startHoldC(); });
+  randBtnC.addEventListener('pointerup', stopHoldC);
+  randBtnC.addEventListener('pointercancel', stopHoldC);
+  randBtnC.addEventListener('pointerleave', stopHoldC);
+
+  document.getElementById('resolveBtn').addEventListener('click', e=>{
+    resolveEnabled = !resolveEnabled;
+    e.target.classList.toggle('active', resolveEnabled);
+    updateLoopReadout();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', e=>{
+    // Reset all sliders to far left (or their natural zero)
+    bleedAmt = 0;        document.getElementById('bleedSlider').value = 0;
+    bleedAmtC = 0;       document.getElementById('bleedSliderC').value = 0;
+    glideTimeC = 0;      document.getElementById('glideSliderC').value = 0;
+    drumStyle = 0;       document.getElementById('drumStyleSlider').value = 0;
+    drumPercMix = 0;     document.getElementById('percMixSlider').value = 0;
+    if(drums) drums.drumGain.gain.setTargetAtTime(0.7*1.8, ctx.currentTime, 0.1);
+                         document.getElementById('drumVolSlider').value = 70;
+    // Clear all recorded automation
+    xyAutomation.fill(null);
+    styleAutomation.fill(null);
+    kitsAutomation.fill(null);
+    muteAutomation.fill(false);
+    xyAutoC.fill(null);
+    // Flash to confirm
+    e.target.style.background = 'var(--bone)';
+    setTimeout(()=>{ e.target.style.background = ''; }, 160);
+  });
+
+  document.getElementById('bleedSlider').addEventListener('input', e=>{
+    bleedAmt = e.target.value/100;
+  });
+  document.getElementById('bleedSliderC').addEventListener('input', e=>{
+    bleedAmtC = e.target.value/100;
+  });
+  document.getElementById('glideSliderC').addEventListener('input', e=>{
+    glideTimeC = (e.target.value/100)*0.5;
+  });
+  document.getElementById('stepCountSlider').addEventListener('input', e=>{
+    stepCount = parseInt(e.target.value, 10);
+    if(currentStep >= stepCount) currentStep = 0;
+    document.getElementById('stepCountLabel').textContent = 'STEPS — ' + stepCount;
+  });
+  document.getElementById('juggleBtn').addEventListener('click', e=>{
+    juggleEnabled = !juggleEnabled;
+    e.target.classList.toggle('active', juggleEnabled);
+    if(juggleEnabled){
+      juggleMasterCount = stepCount;
+      jugglePlan = buildJugglePlan(juggleMasterCount);
+      juggleIndex = 0;
+      juggleStepPos = 0;
+      juggleCycleCount = 0;
+      inResolutionJuggle = false;
+      currentStep = 0;
+    }
+  });
+
+  const drumMuteBtn = document.getElementById('drumMuteBtn');
+  function startMute(e){ e.preventDefault(); drumMuted = true; drumMuteBtn.classList.add('active'); }
+  function stopMute(){ drumMuted = false; drumMuteBtn.classList.remove('active'); }
+
+  drumMuteBtn.addEventListener('pointerdown', startMute);
+  drumMuteBtn.addEventListener('pointerup', stopMute);
+  drumMuteBtn.addEventListener('pointercancel', stopMute);
+  drumMuteBtn.addEventListener('pointerleave', stopMute);
+
+  document.getElementById('drumLockBtn').addEventListener('click', e=>{
+    drumSynthLock = !drumSynthLock;
+    e.target.classList.toggle('active', drumSynthLock);
+  });
+
+  const gateRevBtn = document.getElementById('gateRevBtn');
+  function startGateRev(e){ e.preventDefault(); gateRevActive=true; gateRevBtn.classList.add('active'); }
+  function stopGateRev(){ gateRevActive=false; gateRevBtn.classList.remove('active'); }
+  gateRevBtn.addEventListener('pointerdown', startGateRev);
+  gateRevBtn.addEventListener('pointerup', stopGateRev);
+  gateRevBtn.addEventListener('pointercancel', stopGateRev);
+  gateRevBtn.addEventListener('pointerleave', stopGateRev);
+
+  document.getElementById('drumClearBtn').addEventListener('click', e=>{
+    muteAutomation.fill(false);
+    gateRevAutomation.fill(false);
+    e.target.style.background = 'var(--bone)';
+    setTimeout(()=>{ e.target.style.background=''; }, 140);
+  });
+  document.getElementById('xyClearBtn').addEventListener('click', e=>{
+    xyAutomation.fill(null);
+    e.target.style.background = 'var(--bone)';
+    setTimeout(()=>{ e.target.style.background=''; }, 140);
+  });
+  document.getElementById('styleClearBtn').addEventListener('click', e=>{
+    styleAutomation.fill(null);
+    e.target.style.background = 'var(--bone)';
+    setTimeout(()=>{ e.target.style.background=''; }, 140);
+  });
+  document.getElementById('kitsClearBtn').addEventListener('click', e=>{
+    kitsAutomation.fill(null);
+    e.target.style.background = 'var(--bone)';
+    setTimeout(()=>{ e.target.style.background=''; }, 140);
+  });
+  let lastDrumVolUpdate = 0;
+  document.getElementById('drumVolSlider').addEventListener('input', e=>{
+    if(!drums) return;
+    const now = performance.now();
+    if(now - lastDrumVolUpdate < 50) return; // throttle: avoid re-scheduling audio automation on every micro pixel of drag movement
+    lastDrumVolUpdate = now;
+    // Gentle, slower glide (vs. a short/fast ramp) so a hit's own attack/decay
+    // envelope can't get caught mid-ramp and come out disproportionately loud
+    // or driven harder into the drum bus saturation than its neighbors.
+    drums.drumGain.gain.setTargetAtTime((e.target.value/100)*1.8, ctx.currentTime, 0.18);
+  });
+  const drumStyleSliderEl = document.getElementById('drumStyleSlider');
+  drumStyleSliderEl.addEventListener('input', e=>{
+    drumStyle = e.target.value/100;
+  });
+  drumStyleSliderEl.addEventListener('pointerdown', ()=>{ styleDragging = true; });
+  drumStyleSliderEl.addEventListener('pointerup', ()=>{ styleDragging = false; });
+  drumStyleSliderEl.addEventListener('pointercancel', ()=>{ styleDragging = false; });
+
+  const percMixSliderEl = document.getElementById('percMixSlider');
+  percMixSliderEl.addEventListener('input', e=>{
+    drumPercMix = e.target.value/100;
+  });
+  percMixSliderEl.addEventListener('pointerdown', ()=>{ kitsDragging = true; });
+  percMixSliderEl.addEventListener('pointerup', ()=>{ kitsDragging = false; });
+  percMixSliderEl.addEventListener('pointercancel', ()=>{ kitsDragging = false; });
+
+  // prevent iOS rubber-band / pinch
+  document.addEventListener('touchmove', e=>{
+    if(e.target.tagName === 'INPUT') return;
+    if(e.target.closest('#app') && !e.target.closest('#xyCanvas')) return;
+    e.preventDefault();
+  }, {passive:false});
+  document.addEventListener('gesturestart', e=>{ e.preventDefault(); });
+
+})();
+</script>
+</body>
+</html>
