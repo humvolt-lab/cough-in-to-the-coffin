@@ -40,18 +40,12 @@
   }
   /* ---------- screens ---------- */
   .screen{
-    position:absolute; inset:0; display:flex; flex-direction:column;
+    position:fixed; inset:0; display:flex; flex-direction:column;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   #init{ z-index:40; align-items:center; justify-content:center; background:var(--void); transition:opacity .5s ease; }
   #init.hide{ opacity:0; pointer-events:none; }
-  #app{
-    display:none;
-    position:fixed; inset:0;
-    flex-direction:column;
-    overflow-y:auto; overflow-x:hidden;
-    -webkit-overflow-scrolling:touch;
-  }
+  #app{ display:none; overflow:hidden; }
   #app.show{ display:flex; }
 
   .coffin-card{
@@ -122,12 +116,15 @@
   .stepled.on{ background:var(--ember); box-shadow:0 0 6px rgba(255,106,43,.9); }
   .stepled.now{ background:var(--bone); box-shadow:0 0 8px #fff; }
 
-  .padwrap{ padding:6px 12px; display:flex; flex-direction:column; height:38vh; min-height:140px; flex-shrink:0; }
+  .padwrap{ flex:1; padding:6px 12px; display:flex; flex-direction:column; min-height:0; }
   .axislabel{ display:flex; justify-content:space-between; align-items:center; font-size:8px; color:var(--copper); padding:0 2px; letter-spacing:1px;}
   .xyClearBtn{
-    background:var(--void-2); border:1px solid var(--copper); color:var(--copper);
-    font-family:'Press Start 2P',monospace; font-size:7px; padding:3px 8px;
+    background:var(--void-2); border:2px solid var(--copper); color:var(--bone);
+    font-family:'Press Start 2P',monospace; font-size:7px; padding:5px 10px;
+    clip-path: polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+    cursor:pointer; letter-spacing:1px;
   }
+  .xyClearBtn:active{ background:var(--copper); color:var(--void); }
   #xyCanvas{
     flex:1; width:100%; min-width:0; min-height:120px; display:block;
     border:2px solid var(--copper); background:#0c0a09; touch-action:none;
@@ -195,7 +192,7 @@
     .padwrap{ padding:4px 10px; }
   }
   /* XY canvas always gets at least 120px — if it can't, something else scrolls */
-  #xyCanvas{ min-height:120px; }
+  #xyCanvas{ min-height:0; }
 </style>
 </head>
 <body>
@@ -1725,7 +1722,29 @@
     canvas.width = r.width * devicePixelRatio;
     canvas.height = r.height * devicePixelRatio;
   }
-  window.addEventListener('resize', resizeCanvas);
+
+  function autoScale(){
+    const app = document.getElementById('app');
+    if(!app) return;
+    // Reset scale first so we measure natural content height
+    app.style.transform = '';
+    app.style.transformOrigin = 'top left';
+    app.style.width = '';
+    app.style.height = '';
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const naturalH = app.scrollHeight;
+    const naturalW = app.scrollWidth || vw;
+    if(naturalH > vh){
+      const scale = vh / naturalH;
+      app.style.transform = `scale(${scale})`;
+      app.style.transformOrigin = 'top left';
+      app.style.width = (vw / scale) + 'px';
+      app.style.height = (vh / scale) + 'px';
+    }
+  }
+
+  window.addEventListener('resize', ()=>{ resizeCanvas(); autoScale(); });
 
   // Same idea as animateXYAutomation, but for a single scalar value
   // (drumStyle / drumPercMix) instead of an {x,y} point. Also nudges the
@@ -1864,6 +1883,8 @@
     setTimeout(()=>{ document.getElementById('init').style.display='none'; }, 500);
 
     resizeCanvas();
+    autoScale();
+    setTimeout(()=>{ autoScale(); resizeCanvas(); }, 120);
     requestAnimationFrame(drawPad);
     startTransport();
   });
